@@ -522,12 +522,13 @@ function renderHits() {
   const q = $('q').value.trim();
   if (!q) { $('hits').innerHTML = ''; return; }
   const have = new Set(state.stus.map(s => s.n));
-  const m = D.chars.filter(c => c.n.includes(q) || c.s.includes(q)).slice(0, 16);
+  // 12/20(사용자 요청): 이미 목록에 있는 학생은 결과에서 뺌(예전엔 disabled 버튼으로 남김). 계열 버튼도 안 넣은 학생이 남은 계열만
+  const all = D.chars.filter(c => c.n.includes(q) || c.s.includes(q)), m = all.filter(c => !have.has(c.n)).slice(0, 16);
   const fams = [...new Set(m.map(c => c.b))].filter(b => D.chars.filter(c => c.b === b).length > 1).slice(0, 3);
   $('hits').innerHTML = fams.map(b => `<button class="fam" data-fam="${esc(b)}">＋ ${esc(b)} 계열 모두</button>`).join('') +
     // 12/20: 일본 서버 전용 학생(data.js jp:1, 사용자 요청으로 미리 계획용 추가)은 이름 뒤에 " jp" 표시
-    m.map(c => `<button data-add="${esc(c.n)}" ${have.has(c.n) ? 'disabled' : ''}>${pf(c, 's')}${esc(c.n)}${c.jp ? ' <small class="small"> 🗾</small>' : ''}</button>`).join('') ||
-    '<span class="small">검색 결과가 없습니다.</span>';
+    m.map(c => `<button data-add="${esc(c.n)}">${pf(c, 's')}${esc(c.n)}${c.jp ? ' <small class="small"> 🗾</small>' : ''}</button>`).join('') ||
+    `<span class="small">${all.length ? '모두 목록에 추가된 학생입니다.' : '검색 결과가 없습니다.'}</span>`;
 }
 // 12/20(사용자 요청): 새 학생은 목록 맨 위에 추가(먼저 추가한 학생이 아래로). 검색창 바로 아래라 추가 이펙트(stuFx)가 늘 보임. 예전엔 push(맨 아래). 추가했으면 true
 function addStu(n) {
@@ -669,6 +670,9 @@ let worker = null;
 function run() {
   if (!state.stus.length) { $('status').textContent = '학생을 먼저 추가하세요.'; return; }
   const input = buildInput();
+  // 12/20 버그 수정: 선물이 0개면 solver 선물 종류 목록이 비어(G=0) types[0]에서 오류 → 워커·inline 둘 다 실패해 "계산 중…"으로 멈춰 있었음
+  const iv = input.inv;
+  if (![...iv.sr, ...iv.ssr, iv.bq120, iv.bq240, iv.box].some(n => n > 0)) { $('status').textContent = '보유 선물 수량을 먼저 입력하세요.'; return; }
   const runs = RUNS, opts = { ms: 600 }; // 랭크를 못 올리는 선물은 항상 남김(solver)
   const snap = { stus: JSON.parse(JSON.stringify(state.stus)) };
   $('run').disabled = true; $('status').textContent = '계산 중…';
@@ -687,7 +691,9 @@ function run() {
   function inline() { // 워커를 못 쓰는 환경: 화면에서 직접
     let best = null, i = 0;
     const step = () => {
-      const r = B.solve(input, Object.assign({}, opts, { seed: 1000 + i * 7919 }));
+      let r;
+      try { r = B.solve(input, Object.assign({}, opts, { seed: 1000 + i * 7919 })); } // 12/20: 계산 오류 시 버튼이 잠긴 채 남지 않게
+      catch (e) { console.error(e); $('run').disabled = false; $('status').textContent = '계산 중 오류가 났습니다.'; return; }
       if (!best || r.key > best.key) best = r;
       if (++i < runs) { $('status').textContent = `계산 중… ${i}/${runs}회`; setTimeout(step, 0); } else done(best);
     };
