@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>인연 선물 배분 플래너</title>
+<title>Blue Archive 선물 플래너</title>
 <meta name="claude:search" content="블루 아카이브 인연 보너스 스탯용 선물 배분 계산기입니다. 여러 학생을 고르고 보유 선물 수량을 넣으면, 일반·고급 선물과 꽃다발을 누구에게 몇 개 줄지, 선물 XP 효율을 먼저 보고 XP가 같으면 학생별로 고른 스탯이 더 오르는 쪽으로 계산합니다. 학생별 랭크 변화, 선물 목록, 선호가 겹치는 선물 배분을 파란 띠 머리말 아래 카드와 표로 보여 줍니다.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Gothic+A1:wght@500;700;800&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
@@ -384,7 +384,7 @@ function pickHalo(tone) {
   const tick = now => {
     const t = (now - t0) / 1000, S = Math.sin;
     body.style.transform = `translate(${(S(t * 0.9) * 3).toFixed(2)}px,${(S(t * 1.9) * 6).toFixed(2)}px) rotate(${(S(t * 1.1 + 1) * 1.2).toFixed(2)}deg)`;
-    fx.style.setProperty('--ha', (t * 20 % 360).toFixed(1) + 'deg');
+    fx.style.setProperty('--ha', (t * 5 % 360).toFixed(1) + 'deg'); // 12/20: 배포 페이지에서 조각 흐름이 너무 빠르다는 피드백 → 초당 20° → 5°(1/4)
     img.style.filter = `hue-rotate(${(S(t * 0.45) * 8).toFixed(1)}deg) saturate(${(1.06 + S(t * 0.7) * 0.1).toFixed(3)}) brightness(${(1.03 + S(t * 0.6 + 2) * 0.05).toFixed(3)}) drop-shadow(0 0 ${(8 + S(t * 1.3) * 3).toFixed(1)}px rgba(255,255,255,.6))`;
     heart.style.translate = `${(S(t * 0.8) * 1).toFixed(2)}px ${(S(t * 1.7 + 1) * 2).toFixed(2)}px`;
     requestAnimationFrame(tick);
