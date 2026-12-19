@@ -191,8 +191,10 @@ html{scroll-padding-bottom:96px}
 .rc .hd{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:baseline}
 .rc .rk{font:700 20px "Gothic A1",sans-serif}
 .rc .plus{color:var(--blue-d);font-weight:700}
-.rc .bar{height:8px;border-radius:99px;background:var(--line);overflow:hidden}
-.rc .bar i{display:block;height:100%;background:var(--blue)}
+/* 12/20(사용자 요청): 게이지를 절대 기준(랭크 1~상한)으로. 현재 랭크까지는 옅은 분홍, 이번에 오르는 구간은 하트 헤일로(a5) 분홍(#f5a6a4보다 조금 진하게) */
+.rc .bar{height:8px;border-radius:99px;background:var(--line);overflow:hidden;display:flex}
+.rc .bar i{display:block;height:100%;background:light-dark(#f2909a,#ee8a95)}
+.rc .bar i.done{background:light-dark(#f9d3d1,#5a3540)}
 .rc ul{margin:0;padding:0;list-style:none;display:grid;gap:3px;font-size:14px}
 .rc li{display:flex;justify-content:space-between;gap:8px}
 .rc li span:last-child{white-space:nowrap;color:var(--soft)}
@@ -292,7 +294,7 @@ header::before{content:"";position:absolute;inset:0;background:var(--tri-hd,none
   </div>
 
   <section id="out" hidden>
-    <h2>배분 결과</h2>
+    <h2>결과</h2>
     <div id="result"></div>
   </section>
 </main>
@@ -728,12 +730,13 @@ function render() {
   const order = res.students.map((r, i) => i).sort((a, b) => !!R.stus[b].pri - !!R.stus[a].pri);
   const cards = order.map(i => {
     const r = res.students[i], s = R.stus[i], c = byName.get(s.n);
-    const pct = r.cap > r.from ? Math.round((r.to - r.from) / (r.cap - r.from) * 100) : 100;
-    const capShown = CAP[s.stars] || r.cap;
+    // 12/20(사용자 요청): 게이지는 랭크 1~상한(최대 50) 절대 기준. 예전엔 현재 랭크가 0%라 다음 회차에 랭크를 고쳐 넣으면 처음부터 다시 시작했음
+    const span = Math.max(1, r.cap - 1), pDone = (r.from - 1) / span * 100, pGain = (r.to - r.from) / span * 100;
+    const capShown = Math.min(50, CAP[s.stars] || r.cap); // 12/20(사용자 요청): 5성 상한 100 → 50으로 표시(스탯은 50까지만 오름)
     const gifts = r.gifts.slice().sort((a, b) => b.xp - a.xp || b.n - a.n).map(g => `<li><span>${ic(g, giftName(g, c))}${esc(giftName(g, c))} ×${g.n}</span><span>+${g.xp}</span></li>`).join('') || '<li><span class="small">우선순위 낮음</span></li>';
     return `<div class="rc${s.pri ? ' pri' : ''}"><div class="hd"><span class="who" style="display:flex;gap:8px;align-items:center">${pf(c, 's')}<b>${esc(s.n)}</b>${s.pri ? '<span class="tag">우선</span>' : ''}</span><span class="plus">${snOf(i)} +${r.gain}</span></div>
       <div class="rk">랭크 ${r.from} → ${r.to} <span class="small">/ 상한 ${capShown}${capShown > 50 ? '' : ''}</span></div>
-      <div class="bar" aria-hidden="true"><i style="width:${pct}%"></i></div>
+      <div class="bar" aria-hidden="true"><i class="done" style="width:${pDone.toFixed(1)}%"></i><i style="width:${pGain.toFixed(1)}%"></i></div>
       <ul>${gifts}</ul></div>`;
   }).join('');
   // (선택 상자 합성 안내는 12/19 사용자 요청으로 제거)
