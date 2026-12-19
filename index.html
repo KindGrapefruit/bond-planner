@@ -1,0 +1,889 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>인연 선물 배분 플래너</title>
+<meta name="claude:search" content="블루 아카이브 인연 보너스 스탯용 선물 배분 계산기입니다. 여러 학생을 고르고 보유 선물 수량을 넣으면, 일반·고급 선물과 꽃다발을 누구에게 몇 개 줄지, 선물 XP 효율을 먼저 보고 XP가 같으면 학생별로 고른 스탯이 더 오르는 쪽으로 계산합니다. 학생별 랭크 변화, 선물 목록, 선호가 겹치는 선물 배분을 파란 띠 머리말 아래 카드와 표로 보여 줍니다.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Gothic+A1:wght@500;700;800&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+  --bg:light-dark(#ffffff,#0a1a2e);--ink:light-dark(#0d2340,#e6f0ff);--soft:light-dark(#5a6b82,#9fb3cc);
+  --blue:#1a8cff;--blue-d:light-dark(#0b5fc0,#5fb0ff);--band:light-dark(#1a8cff,#0f3d73);
+  --halo:#ffd43b;--pink:#ff4f8b;--line:light-dark(#dbe6f3,#21395a);--card:light-dark(#f5f9ff,#10243d);--field:light-dark(#ffffff,#0c1e34)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Noto Sans KR",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Gothic A1","Noto Sans KR",sans-serif;line-height:1.1;margin:0}
+.wrap{max-width:1560px;margin:0 auto;padding:0 16px} /* 12/19: 1240 → 1560 (학생 한 줄 행에서 이름이 잘리지 않게 좌우 폭을 더 씀) */
+header{background:var(--band);color:#fff;padding:28px 0 26px;position:relative;overflow:hidden}
+header .wrap{position:relative;display:grid;gap:10px}
+header h1{font-size:clamp(30px,5vw,46px);font-weight:800}
+header p{margin:0;max-width:62ch;opacity:.92}
+header a{color:#fff}
+/* 12/20: 노란 원(.halo 테두리 2겹) → 헤일로 이미지(사용자 제공 A1·A5·P1 → images/halo_a1·a5·p1.png, 350×350 투명 PNG, 그림은 가운데 절반 정도).
+   Arona = a1(하늘색 링), Plana = p1(빨강·분홍 링), 30% 확률로 양쪽 모두 a5(분홍 하트) — 스크립트 pickHalo.
+   예전 노란 원 크기(지름 280)에 맞춰 링 이미지는 560px(링 폭 약 250). 제자리에서 둥둥(haloFloat) + 기본색 안에서 은은한 색 변화(haloTint: hue ±10°, 채도·밝기 조금) */
+/* 12/20 2차(사용자: "색 변화·둥실둥실 없음" + 인게임 영상 2개): CSS 애니메이션은 맨 끝 prefers-reduced-motion 규칙(animation:none!important)에
+   막혔던 것으로 보여(윈도우 "애니메이션 효과" 끔) → 스크립트 haloLoop(requestAnimationFrame)로 직접 움직임.
+   영상의 헤일로: 링 위 밝은 면·어두운 면 조각이 링을 따라 천천히 흘러감 + 위아래 몇 px 둥실 → .hf(헤일로 모양 mask) 안의 conic-gradient 조각을 회전.
+   조각 색 --f1(밝은)·--f2(어두운)은 이미지마다 같은 색 계열(pickHalo) */
+.halo{position:absolute;right:-20px;top:50%;width:560px;height:560px;margin-top:-280px;pointer-events:none}
+.halo.heart{width:430px;height:430px;margin-top:-215px;right:20px}
+.halo .hb{position:relative;width:100%;height:100%;will-change:transform}
+.halo img{display:block;width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 0 7px rgba(255,255,255,.6))}
+.halo .hf{position:absolute;inset:0;-webkit-mask:var(--hm) center/contain no-repeat;mask:var(--hm) center/contain no-repeat;opacity:.7;overflow:hidden}
+.halo .hf::before{content:"";position:absolute;inset:0;transform:rotate(var(--ha,0deg));
+  background:conic-gradient(var(--f1) 0 7%,transparent 7% 17%,var(--f2) 17% 22%,transparent 22% 31%,var(--f1) 31% 35%,transparent 35% 49%,var(--f2) 49% 56%,transparent 56% 66%,var(--f1) 66% 73%,transparent 73% 84%,var(--f2) 84% 88%,transparent 88%)}
+@media(max-width:600px){.halo{width:340px;height:340px;margin-top:-170px;right:-80px;opacity:.8}.halo.heart{width:270px;height:270px;margin-top:-135px;right:-50px}}
+.top{display:flex;flex-wrap:wrap;gap:12px;align-items:end;margin-top:6px}
+.top label{display:grid;gap:4px;font-size:14px}
+main{display:grid;gap:28px}
+/* 12/19: main은 class="wrap"이라 .wrap{padding:0 16px}가 main{padding}을 덮어써 위아래 여백이 0이었음(파란 배너와 "학생/보유 선물" 제목이 붙고, 맨 아래 겹침 표 버튼이 하단 바 선에 닿음) → 선택자를 main.wrap으로 올려 위아래 여백을 줌 */
+main.wrap{padding-top:32px;padding-bottom:72px}
+section>h2{font-size:24px;margin-bottom:12px;display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}
+section>h2 small{font:400 14px "Noto Sans KR",sans-serif;color:var(--soft)}
+input,select,button{font:inherit;font-size:16px;color:inherit}
+input,select{background:var(--field);border:1.5px solid var(--line);border-radius:8px;padding:8px 10px;min-height:44px}
+header select,header input{color:var(--ink)}
+input:focus-visible,select:focus-visible,button:focus-visible{outline:3px solid var(--halo);outline-offset:1px}
+button{cursor:pointer;border:0;border-radius:8px;min-height:44px;padding:8px 14px;background:var(--card);border:1.5px solid var(--line)}
+button.go{background:var(--blue);border-color:var(--blue);color:#fff;font-weight:700;padding:10px 22px;font-size:17px}
+button.go:disabled{opacity:.6;cursor:wait}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px;align-items:start}
+@media(max-width:900px){.cols{grid-template-columns:minmax(0,1fr)}}
+#q{width:100%}
+#hits{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+#hits button{min-height:38px;padding:4px 10px;font-size:15px}
+#hits button.fam{border-color:var(--blue);color:var(--blue-d)}
+/* 학생 행 기본 스타일 (예전 2줄 카드. 배치는 아래 "학생 한 줄 행"에서 덮어씀) */
+.stu{display:grid;grid-template-columns:minmax(0,1fr) auto auto auto;align-items:center;gap:10px 8px;padding:12px;border:1.5px solid var(--line);border-radius:10px;background:var(--card);margin-top:10px}
+.stu b{font-size:17px;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.stu .who>div{min-width:0}
+.stu .meta{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.stu .meta{font-size:13px;color:var(--soft)}
+.stu .f{display:flex;flex-wrap:wrap;gap:8px;grid-column:1/-1}
+.stu .f label{display:grid;gap:2px;font-size:13px;color:var(--soft)}
+.stu .f input{width:84px}.stu .f select{width:160px}
+/* 빼기: 성급 알약(높이 42)과 같은 높이·같은 줄 가운데, 테두리를 진하게 */
+.stu .x{align-self:center;min-height:42px;padding:0 11px;border-radius:99px;border:1.5px solid light-dark(#9aaec7,#4a6587);background:var(--field);color:var(--ink);font-size:15px;font-weight:500}
+.stu .x:hover{border-color:var(--pink);color:var(--pink)}
+.stu .who{display:flex;gap:10px;align-items:center}
+.pf{width:42px;height:42px;border-radius:50%;object-fit:cover;background:var(--line);flex:none}
+.pf.s{width:26px;height:26px;vertical-align:middle;margin-inline-end:5px}
+#hits button{display:inline-flex;align-items:center}
+/* 성급: 주황 별 4개 + 파란 별 1개(5성 이상) */
+.stu .fl{display:grid;gap:2px;font-size:13px;color:var(--soft)}
+.stu .fl select,.stu .fl input{width:100%}
+.stu .rk{grid-column:2/-1}
+.stars{display:inline-flex;align-items:center;gap:0;padding:2px 6px;border-radius:99px;background:light-dark(#e6e4e0,#2a3a50);min-height:42px}
+.stars button{border:0;background:none;min-height:36px;min-width:25px;padding:0;display:grid;place-items:center;color:light-dark(#b3b3b3,#5d6b7d);transition:transform .12s}
+.stars svg{width:22px;height:22px;fill:currentColor;stroke:currentColor;stroke-width:2.6;stroke-linejoin:round;overflow:visible}
+.stars button:hover{transform:scale(1.1)}
+.stars button.on{color:#f39200}.stars button.blue.on{color:#4fc6ee}
+/* 인게임 별 아이콘(12/19, 모든 디자인): 고른 성급까지는 원래 색, 그 위는 회색으로 흐리게 */
+.stars img{width:22px;height:22px;object-fit:contain;display:block}
+.stu .stars img{width:20px;height:20px}
+.stars button:not(.on) img{filter:grayscale(1);opacity:.35}
+/* 12/19: 파란 별 앞 여백(6px) 제거 — 노란 별끼리와 같은 간격 */
+.stars button:focus-visible{outline-offset:-2px;border-radius:50%}
+/* 우선순위: 켜면 주황 하이라이트, 카드 테두리도 주황 */
+.stu .pr{align-self:center;min-height:42px;padding:0 11px;border-radius:99px;border:1.5px solid light-dark(#9aaec7,#4a6587);background:var(--field);color:var(--soft);font-size:15px;font-weight:700;transition:background .15s,box-shadow .15s}
+.stu .pr:hover{border-color:var(--blue);color:var(--blue-d)}
+.stu .pr[aria-pressed=true]{background:var(--blue);border-color:var(--blue);color:#fff;box-shadow:0 0 0 3px light-dark(#cfe6ff,#123f70)}
+.stu.pri{border-color:var(--blue);box-shadow:inset 4px 0 0 var(--blue)}
+.rc.pri{border-color:var(--blue)}
+.tag{font-size:12px;font-weight:700;background:var(--blue);color:#fff;border-radius:99px;padding:1px 8px}
+/* 학생 한 줄 행(12/19 사용자 요청, B안): [초상화·이름 | 성급 | 스탯 | 현재 랭크 | 우선 | 빼기].
+   학생이 많으면 세로 스크롤이 너무 길어져서, 2줄 카드(약 185px)를 한 줄(약 60px)로 줄임. 칸 이름은 목록 위 .bhd에 한 번만 보여 주고
+   각 칸의 label 글자는 숨김(font-size:0, 스크린 리더는 그대로 읽음). .bhd와 열 폭이 같아야 하므로 이름 칸 외에는 고정 폭 */
+.stu,.bhd{grid-template-columns:minmax(0,1fr) 126px 100px 60px 52px 52px;grid-template-areas:"who sp fl rk pr x";gap:6px}
+.stu{padding:6px 10px;margin-top:6px}
+.stu .who{grid-area:who;gap:8px}.stu .sp{grid-area:sp}.stu .fl{grid-area:fl}.stu .rk{grid-area:rk;grid-column:auto}.stu .pr{grid-area:pr}.stu .x{grid-area:x}
+.stu .pf{width:36px;height:36px}
+.stu b{font-size:16px}
+.stu .fl{font-size:0}
+.stu .fl select,.stu .fl input{font-size:15px;min-height:38px}
+.stu .stars{min-height:38px}.stu .stars button{min-height:32px;min-width:21px}.stu .stars svg{width:19px;height:19px}
+.stu .pr,.stu .x{min-height:38px;padding:0;font-size:14.5px}
+.bhd{display:grid;padding:10px 11.5px 0;font-size:12.5px;color:var(--soft)}
+.bhd[hidden]{display:none}
+/* 학생 칸이 좁을 때(560px 미만: 휴대폰, 창이 좁아 이름 칸이 110px도 안 남을 때): 2줄 [이름 | 우선 | 빼기] / [성급 | 스탯 | 랭크], 칸 이름은 각 칸 위에 다시 표시.
+   화면 폭이 아니라 학생 칸 폭 기준(container query) — 2단 배치에서는 창이 900~1150px여도 학생 칸이 좁기 때문 */
+.cols>section:first-child{container:stu / inline-size}
+@container stu (max-width:560px){
+  .stu{grid-template-columns:126px minmax(0,1fr) 52px 52px;grid-template-areas:"who who pr x" "sp fl fl rk";align-items:end}
+  .stu .who,.stu .pr,.stu .x{align-self:center}
+  .stu .fl{font-size:12px}
+  .bhd{display:none}
+}
+.warn{color:var(--pink);font-size:13px}
+.empty{color:var(--soft);padding:14px;border:1.5px dashed var(--line);border-radius:10px;margin-top:10px}
+.filter button[aria-pressed=true]{background:var(--blue);color:#fff;border-color:var(--blue)}
+/* 인게임 선물함처럼 5열, 좌상 → 우하 */
+.gifts{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin-top:10px}
+.g{display:grid;gap:4px;align-content:start;justify-items:center;padding:6px;border-radius:10px;border:1.5px solid var(--line)}
+/* 12/19: 요약(접기)일 때만 선물칸 바깥 테두리·좌우 여백 제거 — 입력창 테두리와 이중이라 사용자 요청. 상세는 아래 선호 칩을 묶어야 해서 테두리 유지 */
+#giftArea.folded .g{border-color:transparent;padding:4px 0}
+/* 12/19: 요약일 때 칸 폭 = 선물 그림 폭(84px, 모바일 60px)으로 고정하고 한 줄에 들어가는 만큼 채움(5열 고정 해제, 줄 수·세로 스크롤 감소). 순서는 그대로, ↑↓ 이동은 위치 기준이라 영향 없음 */
+#giftArea.folded .gifts{grid-template-columns:repeat(auto-fill,84px);justify-content:space-between}
+/* 12/19: 여러 학생 선호가 겹치는 선물칸(.g.ov)의 파란 테두리 하이라이트는 사용자 요청으로 제거(클래스는 남김) */
+/* 12/20(사용자 요청): 선물칸 안으로 노트 줄눈이 비치지 않게 배경을 채우고, 테두리는 스티커처럼(흰 테두리 + 얇은 테마색 외곽선 + 살짝 그림자).
+   요약(접기)은 위 12/19 결정대로 테두리 없이 배경만 */
+.g{background:light-dark(#fff,#13294a);border:2.5px solid light-dark(#fff,#21416a);box-shadow:0 0 0 1px var(--nb),0 2px 5px light-dark(rgba(60,120,180,.18),rgba(0,0,0,.35))}
+#giftArea.folded .g{box-shadow:none}
+/* 접기: 선물별 학생 선호 칩 숨김 */
+#giftArea.folded .g .p{display:none}
+.fold{min-height:34px;padding:2px 12px;font:600 14px "Noto Sans KR",sans-serif;border-radius:99px}
+/* 12/20: 일반 선물 배정 기준 세그먼트 버튼(기준 미만 칩은 giftCell에서 숨김). 게임에 단계 이름이 없어 글자 대신 인게임 얼굴 아이콘(SchaleDB images/ui/Cafe_Interaction_Gift_02=활짝·03=찡긋) + "이상" */
+.lvsel{display:inline-flex;gap:0;margin-left:6px}
+/* 제목 줄(h2)은 baseline 정렬이라 아이콘 버튼과 요약/상세 버튼 높이가 어긋남 → 버튼끼리 세로 가운데 정렬 */
+section>h2>.fold,section>h2>.lvsel{align-self:center}
+.lvsel .fold{display:inline-flex;align-items:center;gap:4px}.lvsel img{width:22px;height:22px}
+.lvsel .fold{border-radius:0}.lvsel .fold:first-child{border-radius:99px 0 0 99px}.lvsel .fold:last-child{border-radius:0 99px 99px 0;margin-left:-1.5px}
+.lvsel .fold[aria-pressed=true]{background:var(--blue);border-color:var(--blue);color:#fff}
+.ringbtn{display:inline-flex;align-items:center;gap:8px}
+.ovhd{display:flex;align-items:center;gap:10px;margin-top:18px}
+.ovhd h3.sub{margin:0}
+.go-bar .reset{margin-inline-start:auto;font-size:14px;min-height:40px;color:var(--soft)}
+.ringbtn .ring{width:20px;height:20px;display:none;transform:rotate(-90deg)}
+.ringbtn.armed .ring{display:block}
+.ringbtn .ring circle{fill:none;stroke-width:3}
+.ringbtn .ring .trk{stroke:var(--line)}
+.ringbtn .ring .arc{stroke:var(--blue);stroke-linecap:round;stroke-dasharray:50.27;stroke-dashoffset:0}
+.g label{display:block;line-height:0}
+.g img{width:64px;height:52px;object-fit:contain}
+.g input{width:100%;text-align:center;min-height:40px;padding:4px;-moz-appearance:textfield;appearance:textfield}
+.g input::-webkit-inner-spin-button,.g input::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
+.g .p{justify-content:center}
+@media(max-width:600px){.g img{width:44px;height:36px}.g{padding:4px}#giftArea.folded .g{padding:2px 0}#giftArea.folded .gifts{grid-template-columns:repeat(auto-fill,60px)}.g .chip{font-size:11px;padding:0 5px}}
+/* 선물 그림 뒤 등급 카드(12/19, 기본 디자인만): 인게임 선물 타일 배경 원본(Fandom 위키 File:Item Card 2.png=금색, 3.png=보라, 256×210)을 사용자가 받아 줌.
+   카드가 평행사변형이라 칸 전체가 아니라 그림 자리(label)에만 깐다(칸 높이는 칩 수에 따라 달라서 늘리면 찌그러짐). 일반 선물·선택 상자 = 금색, 고급 선물·꽃다발 = 보라 */
+.g label{background:center/100% 100% no-repeat;padding:6px 10px;width:84px;max-width:100%;height:69px;display:grid;place-items:center}
+.g.k-sr label,.g.k-box label{background-image:url(images/card_sr.png)}
+.g.k-ssr label,.g.k-bq120 label,.g.k-bq240 label{background-image:url(images/card_ssr.png)}
+@media(max-width:600px){.g label{width:60px;height:49px;padding:4px 7px}}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.ico{width:28px;height:22px;object-fit:contain;vertical-align:middle;margin-inline-end:4px}
+.g .p{display:flex;flex-wrap:wrap;gap:3px}
+.chip{font-size:12.5px;padding:1px 7px;border-radius:99px;background:var(--line);white-space:nowrap}
+.l2{background:#d6ecff;color:#0b4f99}.l3{background:#9fd2ff;color:#063a72}.l4{background:var(--halo);color:#3a2a00}
+:root[data-theme=dark] .l2{background:#1d4f86;color:#e6f0ff}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]) .l2{background:#1d4f86;color:#e6f0ff}}
+h3.sub{font-size:17px;margin:18px 0 0}
+html{scroll-padding-bottom:96px}
+.go-bar{position:sticky;bottom:0;background:var(--bg);border-top:1.5px solid var(--line);padding:12px 0;z-index:2}
+.go-bar .wrap{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+.go-bar label{font-size:14px;display:flex;gap:6px;align-items:center}
+@media(max-width:600px){.go-bar{padding:8px 0}.go-bar .wrap{gap:6px 10px}.go-bar select{min-height:40px;padding:4px 8px}}
+.go-bar input[type=checkbox]{min-height:auto;width:20px;height:20px}
+#status{font-size:14px;color:var(--soft)}
+.big{display:flex;flex-wrap:wrap;gap:12px 28px;align-items:baseline;padding:18px 20px;border-radius:12px;background:var(--band);color:#fff}
+.big strong{font:800 clamp(36px,6vw,52px)/1 "Gothic A1",sans-serif}
+.big span{opacity:.9}
+.res{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(300px,100%),1fr));gap:12px;margin-top:14px}
+.rc{border:1.5px solid var(--line);border-radius:12px;padding:14px;background:var(--card);display:grid;gap:8px;align-content:start}
+.rc .hd{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:baseline}
+.rc .rk{font:700 20px "Gothic A1",sans-serif}
+.rc .plus{color:var(--blue-d);font-weight:700}
+.rc .bar{height:8px;border-radius:99px;background:var(--line);overflow:hidden}
+.rc .bar i{display:block;height:100%;background:var(--blue)}
+.rc ul{margin:0;padding:0;list-style:none;display:grid;gap:3px;font-size:14px}
+.rc li{display:flex;justify-content:space-between;gap:8px}
+.rc li span:last-child{white-space:nowrap;color:var(--soft)}
+.note{border-left:5px solid var(--halo);background:var(--card);padding:10px 14px;border-radius:6px;margin-top:14px;font-size:15px}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px;margin-top:10px}
+th,td{border-bottom:1px solid var(--line);padding:6px 8px;text-align:center;white-space:nowrap}
+th:first-child,td:first-child{text-align:start;position:sticky;left:0;background:var(--bg)}
+td.got{background:var(--halo);color:#3a2a00;font-weight:700}
+td .x{font-size:12px;color:var(--soft)}
+td.got .x{color:#5a4600}
+.small{font-size:13px;color:var(--soft)}
+footer{border-top:1.5px solid var(--line);padding:18px 0 90px;font-size:13px;color:var(--soft)}
+footer a{color:var(--blue-d)}
+/* 12/20 삼각형 패턴(인게임 로딩·임무·상점 화면의 하늘색→보라→분홍 그라데이션 + 큰 삼각형 격자를 오마주, 기본 디자인만).
+   --tri-bg/--tri-hd는 스크립트(triPattern)가 만든 무작위 삼각형 SVG. 롤백 = 이 블록과 스크립트의 triPattern 줄 삭제 */
+/* 12/20 2차(사용자 참고 이미지: 로딩 배경): 위는 더 진한 하늘색, 아래로 갈수록 분홍빛. 삼각형은 작고 촘촘하게, 흰 하이라이트 대신 밝고 어두운 톤 차이 */
+body{background:var(--tri-bg,none) center top/auto,linear-gradient(180deg,var(--g1) 0,var(--g2) 40%,var(--g3) 75%,var(--g4) 100%);background-attachment:fixed}
+/* 12/20 노트 패널(사용자 참고 이미지: 학생 리스트 창): 흰 종이 + 하늘색 가로줄 + 하늘색 테두리. 학생·보유 선물·배분 결과 칸 */
+.cols>section,#out{background:repeating-linear-gradient(180deg,transparent 0 33px,var(--nl) 33px 34px) 0 14px,light-dark(#fbfdff,#0e2038);border:2px solid var(--nb);border-radius:6px;padding:18px 16px 20px;box-shadow:0 0 0 4px light-dark(rgba(255,255,255,.55),rgba(255,255,255,.04)),0 6px 18px light-dark(rgba(60,120,180,.14),rgba(0,0,0,.3))}
+header{background:linear-gradient(115deg,var(--h1) 0%,var(--h2) 52%,var(--h3) 100%)}
+header::before{content:"";position:absolute;inset:0;background:var(--tri-hd,none) left center/auto 100% repeat-x;pointer-events:none}
+.go-bar{backdrop-filter:blur(6px)}
+/* 12/20 화면 전환 이펙트(인게임 로비 버튼처럼 삼각형이 사방에서 날아와 덮었다 빠짐): 배분 계산이 끝나 결과로 넘어갈 때. 동작 줄이기 설정이면 생략 */
+#tx{position:fixed;inset:0;z-index:9999;pointer-events:none;overflow:hidden}
+#tx .veil{position:absolute;inset:0;background:linear-gradient(180deg,var(--g1),var(--g3) 60%,var(--g4));opacity:0}
+#tx .t{position:absolute;clip-path:polygon(50% 0,100% 100%,0 100%);will-change:transform,opacity}
+/* 12/20 클릭 이펙트(인게임 클릭 영상 분석 → HANDOFF "인게임 이펙트 분석 보관", ref\click_frames.png): 연한 원 → 흰 빛 테두리 → 링이 호로 갈라지며 커짐 + 작은 삼각형.
+   스크립트 clickFx(Web Animations라 동작 줄이기 CSS 규칙과 무관). 색은 테마별 --ck-fill/--ck-glow, 삼각형 둘째 색은 CLICK_TRI */
+/* 영상은 어두운 보라 배경이라 흰 테두리가 잘 보였지만 플래너는 흰 패널이 많아 흰색만으로는 안 보임 → 테두리·삼각형을 테마의 진한 색(--ck-line)으로, 흰색은 안쪽 하이라이트로 */
+:root{--ck-fill:radial-gradient(circle,rgba(205,232,255,.9) 0 45%,rgba(95,165,255,.85) 100%);--ck-line:#2f8dff;--ck-glow:rgba(90,180,255,.75)}
+:root[data-tone=plana]{--ck-fill:radial-gradient(circle,rgba(232,222,255,.9) 0 45%,rgba(150,120,255,.85) 100%);--ck-line:#8a64ff;--ck-glow:rgba(190,140,255,.75)}
+.ck{position:fixed;left:0;top:0;width:0;height:0;pointer-events:none;z-index:10000}
+.ck>i{position:absolute;left:0;top:0;display:block}
+/* 12/20 4차(사용자 요청): 원(.ck .d) 제거 → 삼각형만. 위 --ck-fill/--ck-line/--ck-glow는 원·호용이라 지금은 안 씀(되살릴 때 대비해 남김) */
+/* 12/20 2차(사용자: "호가 늘 같은 패턴, 삼각형도 정해진 위치로만 → 재현율 낮음"): 영상 클릭 9번 비교 → 클릭마다 무작위. 삼각형은 .tw(빛 번짐 filter) 안의 .t(clip-path)
+   12/20 3차(사용자 요청): 호(SVG 초승달 + .aa/.ab conic mask)는 제거. 되살리려면 아티팩트 버전 1797714244-c46f의 index.html 참고 */
+.ck .t{display:block;clip-path:polygon(50% 0,100% 100%,0 100%)}
+/* ---------- 색 테마 2종(12/20 사용자 요청) ----------
+   디자인 4종(로비·모모톡·선물 노트·싯딤의 상자)은 12/20 사용자 요청으로 삭제하고 기본 디자인만 남김(되살리려면 HANDOFF의 12/20 이전 버전 참고).
+   기본 디자인에 색만 바꾸는 테마 2종: html[data-tone] + localStorage 'bondPlanner.tone'. 색은 인게임 화면 전환(로비 버튼) 영상 배색 기준(사용자 스크린샷)
+   arona(기본) = 하늘·청록 → 연보라 → 분홍 / plana = 연보라·페리윙클 → 분홍. 전환 이펙트 삼각형 색은 스크립트 TONE_FX */
+:root{--g1:light-dark(#aee6f5,#0b2036);--g2:light-dark(#cde6f6,#122545);--g3:light-dark(#e3e5f3,#181d40);--g4:light-dark(#f1e1ef,#221a3c);
+  --h1:light-dark(#2fc6ef,#0f4a7a);--h2:light-dark(#1a9bff,#0f3d73);--h3:light-dark(#4f8dff,#2c3f86);--nl:light-dark(#dcedf8,#1a3354);--nb:light-dark(#b6e0f2,#2a4f78)}
+:root[data-tone=plana]{--blue:#7b6ff0;--blue-d:light-dark(#5544c8,#a99dff);--band:light-dark(#7b6ff0,#2e2a78);
+  --g1:light-dark(#bcbcf0,#14143a);--g2:light-dark(#d3cdf3,#1d1a44);--g3:light-dark(#e6dcf5,#251c46);--g4:light-dark(#f4e4f4,#2a1b40);
+  --h1:light-dark(#8f95f5,#2e2a78);--h2:light-dark(#8a7ee8,#3b2d7a);--h3:light-dark(#c38be3,#5a2f72);--nl:light-dark(#e8e3f7,#2a2454);--nb:light-dark(#cbc4ef,#463d80)}
+.skins{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:13px;margin-top:4px}
+.skins span{opacity:.85;margin-inline-end:2px}
+.skins button{min-height:32px;padding:2px 12px;border-radius:99px;font-size:13.5px;background:rgba(255,255,255,.16);border:1.5px solid rgba(255,255,255,.55);color:#fff}
+.skins button[aria-pressed=true]{background:#fff;color:#0d2340;border-color:#fff;font-weight:700}
+/* 12/20 4차(사용자 요청): 우상단 큰 헤일로를 없애고 테마 버튼을 각 헤일로(Arona a1·Plana p1)로. 이미지는 그림이 가운데 절반쯤이라 버튼(40px)의 2배로 놓고 넘치게 함.
+   고른 쪽만 또렷 + 빛(둥실·색 변화는 스크립트 haloLoop), 안 고른 쪽은 흐리게 */
+/* (확인 후 조정) 헤일로가 납작한 타원이라 버튼을 가로로 넓게(56×30, 이미지 112px), 안 고른 쪽도 색은 알아보게(채도 .8) */
+.skins button[data-tone]{position:relative;width:56px;height:30px;min-height:0;padding:0;border:0;border-radius:50%;background:none;overflow:visible}
+.skins button[data-tone] img{position:absolute;left:-28px;top:-41px;width:112px;height:112px;object-fit:contain;pointer-events:none;opacity:.5;filter:saturate(.8) drop-shadow(0 0 2px rgba(255,255,255,.4));transition:opacity .2s}
+.skins button[data-tone]:hover img{opacity:.75}
+.skins button[data-tone][aria-pressed=true]{background:none}
+.skins button[data-tone][aria-pressed=true] img{opacity:1;filter:drop-shadow(0 0 4px rgba(255,255,255,.85))}
+/* 12/20 5차(사용자 요청): 4차의 두 헤일로 버튼(위 [data-tone] 규칙, 지금은 안 씀) 대신 하트 헤일로(a5) 버튼 하나로 Arona ↔ Plana 토글. 큰 헤일로는 다시 우상단.
+   이미지는 그림이 가운데 절반쯤이라 버튼보다 크게 놓고 넘치게(확인 후 52×44·140px로 키움). 둥실은 스크립트 haloLoop(translate), 누를 때 톡 커짐(transform) */
+.skins .tone-heart{position:relative;width:52px;height:44px;margin-left:14px;min-height:0;padding:0;border:0;border-radius:50%;background:none;overflow:visible;cursor:pointer}
+.skins .tone-heart img{position:absolute;left:-44px;top:-48px;width:140px;height:140px;object-fit:contain;pointer-events:none;filter:drop-shadow(0 0 4px rgba(255,255,255,.85))}
+.skins .tone-heart:hover img{filter:brightness(1.12) drop-shadow(0 0 6px rgba(255,255,255,.95))}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<header>
+  <div class="halo" id="halo" aria-hidden="true"><div class="hb" id="haloBody"><img id="haloImg" alt=""><i class="hf" id="haloFx"></i></div></div>
+  <div class="wrap">
+    <h1>Blue Archive 선물 플래너</h1>
+    <div class="skins" role="group" aria-label="색 테마 고르기"><span>테마</span><button type="button" id="toneBtn" class="tone-heart" aria-label="색 테마 바꾸기"><img src="images/halo_a5.png" alt=""></button></div>
+  </div>
+</header>
+
+<main class="wrap">
+  <div class="cols">
+    <section>
+      <h2>학생 <small id="stuCount"></small></h2>
+      <input id="q" type="search" placeholder="학생 이름 검색 (예: 히나, 수영복)" autocomplete="off" aria-label="학생 검색">
+      <div id="hits"></div>
+      <div class="bhd" id="stuHd" aria-hidden="true" hidden><span>학생</span><span>성급</span><span>스탯</span><span>현재 랭크</span></div>
+      <div id="stus"></div>
+    </section>
+
+    <section>
+      <h2>보유 선물 <button id="fold" class="fold" type="button" aria-pressed="false">요약</button>
+        <span class="lvsel" role="group" aria-label="일반 선물을 줄 선호 단계" title="일반 선물·선택 상자를 줄 최소 선호 아이콘(고급 선물은 항상 왼쪽 아이콘 이상, 꽃다발은 항상 줌)"><button class="fold" type="button" data-lv="3" aria-label="선호 3단계 이상"><img src="images/face3.png" alt=""> 이상</button><button class="fold" type="button" data-lv="2" aria-label="선호 2단계 이상"><img src="images/face2.png" alt=""> 이상</button></span></h2>
+      <div class="row filter" role="group" aria-label="선물 보기">
+        <button data-f="all" aria-pressed="true">전체</button>
+        <button data-f="have" aria-pressed="false">보유 중</button>
+        <button id="clear" class="ringbtn" type="button"><span class="lbl">수량 모두 지우기</span><svg class="ring" viewBox="0 0 20 20" aria-hidden="true"><circle class="trk" cx="10" cy="10" r="8"/><circle class="arc" cx="10" cy="10" r="8"/></svg></button>
+      </div>
+      <div id="giftArea"></div>
+    </section>
+  </div>
+
+  <section id="out" hidden>
+    <h2>배분 결과</h2>
+    <div id="result"></div>
+  </section>
+</main>
+
+<div class="go-bar">
+  <div class="wrap">
+    <button class="go" id="run">계산</button>
+    <span id="status" role="status"></span>
+    <button id="reset" class="ringbtn reset" type="button" title="이 브라우저에 저장된 입력값을 모두 지웁니다"><span class="lbl">저장값 지우기</span><svg class="ring" viewBox="0 0 20 20" aria-hidden="true"><circle class="trk" cx="10" cy="10" r="8"/><circle class="arc" cx="10" cy="10" r="8"/></svg></button>
+  </div>
+</div>
+
+<footer>
+  <div class="wrap">
+    학생 데이터는 <a href="https://schaledb.com/">SchaleDB</a>의 게임 데이터를 참고합니다.</b>
+    학생 2~3명 규모에서는 완전탐색 결과와 일치, 인원이 많으면 최적에 매우 가까운 근사해를 제공합니다.
+    <div id="dataSrc" class="small"></div><!-- 12/20 B안: 지금 쓰는 학생 데이터(SchaleDB 받은 날 / 내장본) -->
+  </div>
+</footer>
+
+<script src="data.js"></script>
+<script src="live.js"></script><!-- 12/20 B안: SchaleDB에서 받아 둔 계산본이 있으면 data.js 대신 씀 -->
+<script src="solver.js"></script>
+<script>
+{
+const D = window.BOND_DATA, B = window.BondSolver;
+const $ = id => document.getElementById(id);
+const esc = v => String(v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const STAT_NAME = { atk: '공격력', hp: '최대 체력', healing: '치유력', def: '방어력' };
+const STATS = ['atk', 'hp', 'healing', 'def'];
+// 성급별 인연 랭크 상한: 1~2성 10, 3성 20, 4성 30, 5성(파란 별 포함) 100. 인연 스탯은 랭크 50까지만 오른다
+const CAP = { 1: 10, 2: 10, 3: 20, 4: 30, 5: 100 };
+const STAR_TEXT = { 1: '1성', 2: '2성', 3: '3성', 4: '4성', 5: '5성 이상' };
+const byName = new Map(D.chars.map(c => [c.n, c]));
+// 12/20 B안: SchaleDB에서 새로 받은 학생은 내장 초상화가 없을 수 있어, 못 불러오면 SchaleDB 아이콘으로 바꿈
+const pf = (c, cls) => c && c.i ? `<img class="pf${cls ? ' ' + cls : ''}" src="images/stu/${c.i}.webp" alt="" loading="lazy" onerror="this.onerror=null;this.src='https://schaledb.com/images/student/icon/${c.i}.webp'">` : '';
+const statsOf = c => STATS.filter(k => c.st[k]);
+// 스탯마다 숫자 크기가 달라(체력은 공격력보다 몇 배 큼) 섞어서 최적화할 때는 공격력 기준으로 환산한다:
+// 전체 학생의 "랭크 50까지 오르는 양" 평균이 같아지도록 맞춘 비율. 한 가지 스탯만 고르면 결과는 그대로다
+const FULL = {};
+for (const k of STATS) {
+  const v = D.chars.filter(c => c.st[k]).map(c => B.expandGains(c.st[k]).reduce((a, b) => a + b, 0));
+  FULL[k] = v.reduce((a, b) => a + b, 0) / v.length;
+}
+const W_OF = k => FULL.atk / FULL[k];
+const EXTRA = [
+  { key: 'bq120', name: '반짝이는 꽃다발', note: '누구나 +120' },
+  { key: 'bq240', name: '아름다운 꽃다발', note: '누구나 +240' },
+  { key: 'box', name: '선물 선택 상자', note: '학생이 가장 좋아하는 일반 선물로 교환(일반 선물의 와일드카드)' }
+  // (상급 합성용 기동석 칸과 선택 상자 합성은 12/19 사용자 요청으로 제거: 일반 선물을 털어 상자를 만들지는 사람마다 판단이 달라서, 합성은 계산하지 않음)
+];
+
+const RUNS = 8; // 시드를 바꿔 8번 풀고 가장 좋은 결과를 쓴다
+let state = { stus: [], inv: {}, keep: true, filter: 'all', result: null };
+const STORE = 'bondPlanner.v1';
+// 12/20 색 테마(Arona 기본·Plana): html[data-tone] + localStorage 'bondPlanner.tone'. 디자인 4종 고르기(data-skin, bondPlanner.skin)는 삭제
+try { localStorage.removeItem('bondPlanner.skin'); } catch (e) {}
+const TONE_KEY = 'bondPlanner.tone';
+// 전환 이펙트 삼각형 색(인게임 로비 전환 영상 배색): arona = 하늘·청록·흰색·분홍 / plana = 연보라·페리윙클·분홍·자홍·흰색
+const TONE_FX = {
+  arona: ['#a6f0f7', '#7fd8e4', '#c2f4fa', '#ffffff', '#f6d3e6', '#eef3f7'],
+  plana: ['#b9c2ff', '#cbc5ff', '#ffa3c4', '#ecbcff', '#ffffff', '#dcd4ff']
+};
+// 배경 삼각형의 어두운 칸 색(테마 색조에 맞춤)
+const TONE_SHADE = { arona: ['70,140,200', '120,180,210'], plana: ['110,100,210', '170,120,210'] };
+function setTone(v) {
+  if (!TONE_FX[v]) v = 'arona';
+  document.documentElement.dataset.tone = v;
+  // 12/20 5차: 테마 버튼이 하트 하나(토글)라 aria-pressed 대신 이름표에 지금 테마와 바뀔 테마를 적음
+  const name = v === 'plana' ? 'Plana' : 'Arona', next = v === 'plana' ? 'Arona' : 'Plana', tb = $('toneBtn');
+  tb.setAttribute('aria-label', `색 테마 바꾸기 (지금 ${name})`);
+  try { localStorage.setItem(TONE_KEY, v); } catch (e) {}
+  triBg(v);
+  pickHalo(v); // 12/20 4차에 뺐다가 5차(사용자 요청)에 다시 넣음
+}
+// 12/20 헤일로 이미지: 테마 기본(Arona a1·Plana p1), 30% 확률로 하트(a5). 페이지를 열 때와 테마를 바꿀 때마다 다시 뽑음
+// 흐르는 조각 색: [밝은, 어두운] — 이미지 원래 색 계열 안에서만
+const HALO_FX = { a1: ['#e9fdff', '#0b7fcf'], p1: ['#ffd3e0', '#c40d3c'], a5: ['#fff1e6', '#e05a7c'] };
+// 12/20 4차(사용자 요청): 헤더의 큰 헤일로(#halo)를 없애 pickHalo(하트 a5 30% 포함)·조각 흐름(.hf)은 안 씀. 되살리려면 아티팩트 버전 1797715540-b017 참고
+// 12/20 5차(사용자 요청): 4차의 두 헤일로 버튼 대신 우상단 큰 헤일로를 되살림(테마 헤일로 a1·p1). 하트 a5는 테마 토글 버튼(#toneBtn)으로 옮겨서 큰 헤일로의 30% 하트는 뺌
+function pickHalo(tone) {
+  const k = tone === 'plana' ? 'p1' : 'a1', src = 'images/halo_' + k + '.png';
+  $('halo').classList.remove('heart');
+  $('haloImg').src = src;
+  const fx = $('haloFx').style;
+  fx.setProperty('--hm', `url(${src})`); fx.setProperty('--f1', HALO_FX[k][0]); fx.setProperty('--f2', HALO_FX[k][1]);
+}
+// 둥실둥실 + 조각 흐름 + 은은한 색 변화. CSS 애니메이션은 동작 줄이기 설정에서 막히므로 스크립트로(영상 기준 진폭: 위아래 약 ±6px, 기울기 ±1.2°)
+// 12/20 5차: 큰 헤일로(원래대로) + 하트 버튼(크기에 맞춰 위아래 ±2px)
+(function haloLoop(t0) {
+  const body = $('haloBody'), img = $('haloImg'), fx = $('haloFx'), heart = document.querySelector('#toneBtn img');
+  const tick = now => {
+    const t = (now - t0) / 1000, S = Math.sin;
+    body.style.transform = `translate(${(S(t * 0.9) * 3).toFixed(2)}px,${(S(t * 1.9) * 6).toFixed(2)}px) rotate(${(S(t * 1.1 + 1) * 1.2).toFixed(2)}deg)`;
+    fx.style.setProperty('--ha', (t * 20 % 360).toFixed(1) + 'deg');
+    img.style.filter = `hue-rotate(${(S(t * 0.45) * 8).toFixed(1)}deg) saturate(${(1.06 + S(t * 0.7) * 0.1).toFixed(3)}) brightness(${(1.03 + S(t * 0.6 + 2) * 0.05).toFixed(3)}) drop-shadow(0 0 ${(8 + S(t * 1.3) * 3).toFixed(1)}px rgba(255,255,255,.6))`;
+    heart.style.translate = `${(S(t * 0.8) * 1).toFixed(2)}px ${(S(t * 1.7 + 1) * 2).toFixed(2)}px`;
+    requestAnimationFrame(tick);
+  };
+  requestAnimationFrame(tick);
+})(performance.now());
+// 12/20 5차: 하트를 누르면 Arona ↔ Plana. 누를 때 하트가 톡 커졌다 돌아옴(Web Animations라 동작 줄이기와 무관)
+$('toneBtn').addEventListener('click', () => {
+  setTone(document.documentElement.dataset.tone === 'plana' ? 'arona' : 'plana');
+  const h = document.querySelector('#toneBtn img');
+  if (h.animate) h.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.25)', offset: .35 }, { transform: 'scale(1)' }], { duration: 320, easing: 'ease-out' });
+});
+// 12/20 삼각형 패턴: 정삼각형 격자에서 일부 칸만 옅게 칠한 SVG를 만들어 CSS 변수로 넘김(매번 무작위라 반복 무늬가 덜 보임)
+// 12/20 3차: 타일을 반복할 때 이음새에 세로선이 보이던 문제 → 폭을 한 변의 정수배로 맞추고(K칸 주기), 가장자리에서 잘리는 삼각형은
+//   반대쪽 끝과 같은 색(k mod K)으로 칠해 좌우가 그대로 이어지게 함. 높이도 반올림하지 않음(세로 반복 시 어긋남 방지, rows는 짝수로)
+function triPattern(w, rows, s, pick) {
+  const h = s * 0.866, n = Math.max(1, Math.round(w / s)), K = n * 2, col = {};
+  w = n * s;
+  let p = '';
+  for (let r = 0; r < rows; r++) for (let k = -2; k <= K + 1; k++) {
+    const id = r + ',' + ((k % K) + K) % K;
+    if (!(id in col)) col[id] = pick();
+    const f = col[id]; if (!f) continue;
+    const x = k * s / 2, y0 = r * h, y1 = y0 + h, up = (k + r) % 2 === 0;
+    const pts = up ? `${x},${y1} ${x + s / 2},${y0} ${x + s},${y1}` : `${x},${y0} ${x + s},${y0} ${x + s / 2},${y1}`;
+    p += `<polygon points="${pts}" fill="${f}"/>`;
+  }
+  return `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${(rows * h).toFixed(3)}" viewBox="0 0 ${w} ${(rows * h).toFixed(3)}">${p}</svg>`)}")`;
+}
+const triRnd = (lo, hi) => (lo + Math.random() * (hi - lo)).toFixed(3);
+// 12/20 2차: 한 변 260 → 170, 칠하는 칸 50% → 75%, 흰색 .18~.45 → 밝게 .06~.22 / 어둡게 .03~.07(참고 이미지처럼 톤 차이로 보이게). 테마를 바꾸면 다시 만듦
+function triBg(tone) {
+  const [s1, s2] = TONE_SHADE[tone];
+  document.documentElement.style.setProperty('--tri-bg', triPattern(1800, 14, 170, () => {
+    const v = Math.random();
+    return v < .25 ? '' : v < .7 ? `rgba(255,255,255,${triRnd(.06, .22)})` : v < .92 ? `rgba(${s1},${triRnd(.03, .07)})` : `rgba(${s2},${triRnd(.03, .06)})`;
+  }));
+}
+document.documentElement.style.setProperty('--tri-hd', triPattern(1200, 3, 150, () => Math.random() < .45 ? '' : `rgba(255,255,255,${triRnd(.04, .16)})`));
+try { setTone(localStorage.getItem(TONE_KEY)); } catch (e) { setTone('arona'); }
+// 12/20 클릭 이펙트(약 0.4초, 영상 단계: 연한 원 → 흰 빛 테두리 + 삼각형 → 채움 사라지고 링이 호로 갈라지며 커짐 → 사라짐)
+// 12/20 2차: 1차는 호 모양·삼각형 위치가 늘 같아 재현율이 낮다는 피드백 → 영상 클릭 9번(0.55~5.90초)을 단계별로 비교해 정한 범위 안에서 클릭마다 무작위.
+//   전체 0.25~0.45초. 호 1개(50~75%) 또는 2개(40~60% + 15~25%), 가끔 작은 조각 하나 더. 가운데가 두껍고 끝이 가는 초승달, 갈라진 뒤 30~110° 돌며 한쪽 끝부터 짧아지고 1.1~1.3배로 커짐.
+//   삼각형 3~7개: 큰 것 1~2개(13~19px)+중간(6~11px)이 링 둘레(양쪽으로 몰리는 경우가 많음)에 붙어 거의 안 밀려나고(2~10px) 색이 바뀌며 사라짐, 위/아래 방향 무작위.
+//   바깥에 작고 흐린 것 0~2개. 밝기 층: 진한 테마색 40% / 흰색+테마색 빛 번짐 35% / 연한 반투명 25%(흰 패널에서 흰색만은 안 보여 번짐을 줌)
+// 12/20 3차(사용자 요청): 위 설명 중 호(링이 갈라지는 부분)는 제거 → 지금은 ① 원 + ③ 삼각형만
+// 12/20 4차(사용자 요청): 원도 제거 → 삼각형만. 위의 원·호 설명은 이력으로 남김
+const CLICK_TRI = { arona: ['#2f8dff', '#4fd0ff', '#9ec9ff'], plana: ['#8a64ff', '#ff7fc8', '#c9b5ff'] }; // [진한, 바뀌는 색, 연한(반투명용)]
+function clickFx(x, y) {
+  if (!document.body.animate || document.querySelectorAll('.ck').length > 5) return;
+  const R = Math.random, rnd = (a, b) => a + R() * (b - a), C = CLICK_TRI[document.documentElement.dataset.tone] || CLICK_TRI.arona;
+  const box = document.createElement('div'); box.className = 'ck'; box.setAttribute('aria-hidden', 'true');
+  box.style.transform = `translate(${x}px,${y}px)`;
+  const mk = (c, p) => { const e = document.createElement('i'); e.className = c; (p || box).appendChild(e); return e; };
+  const life = rnd(.8, 1.15); // 전체 길이 배율
+  // ① 원: 12/20 4차에 제거(사용자 요청: 삼각형만 남김)
+  // ② 호: 12/20 3차에 제거(사용자 요청)
+  // ③ 삼각형
+  const tri = (sz, ang, r0, dr, tan, kind, dl, du) => {
+    const tw = mk('tw'), t = mk('t', tw), up = R() < .5 ? 0 : 180;
+    Object.assign(t.style, { width: sz.toFixed(1) + 'px', height: (sz * .88).toFixed(1) + 'px', margin: `${(-sz * .44).toFixed(1)}px 0 0 ${(-sz / 2).toFixed(1)}px` });
+    let c0 = C[0], c1 = C[1], op = 1;
+    if (kind === 1) { c0 = '#fff'; tw.style.filter = `drop-shadow(0 0 1.5px ${C[0]}) drop-shadow(0 0 3px ${C[0]})`; }
+    else if (kind === 2) { c0 = c1 = C[2]; op = .55; }
+    const ca = Math.cos(ang), sa = Math.sin(ang), P = (rr, tt) => `translate(${(ca * rr - sa * tt).toFixed(1)}px,${(sa * rr + ca * tt).toFixed(1)}px) rotate(${up}deg)`;
+    t.animate([{ transform: P(r0 - 4, 0) + ' scale(.3)', opacity: 0, background: c0 }, { transform: P(r0, 0) + ' scale(1)', opacity: op, background: c0, offset: .2 },
+      { transform: P(r0 + dr * .5, tan * .5) + ' scale(.95)', opacity: op, background: c1, offset: .6 },
+      { transform: P(r0 + dr, tan) + ' scale(.8)', opacity: 0, background: c1 }], { duration: du, delay: dl, easing: 'ease-out', fill: 'both' });
+  };
+  const nt = 3 + Math.floor(R() * 5), nBig = R() < .5 ? 1 : 2, side1 = R() * 360, side2 = side1 + rnd(120, 220), rad = Math.PI / 180;
+  for (let i = 0; i < nt; i++) {
+    const ang = (R() < .25 ? R() * 360 : (i % 2 ? side2 : side1) + rnd(-40, 40)) * rad, kk = R();
+    tri(i < nBig ? rnd(13, 19) : rnd(6, 11), ang, rnd(28, 38), rnd(2, 10), rnd(-6, 6), kk < .4 ? 0 : kk < .75 ? 1 : 2, rnd(0, 50), rnd(250, 420) * life);
+  }
+  for (let i = Math.floor(R() * 3); i > 0; i--) tri(rnd(3, 5), R() * 360 * rad, rnd(45, 58), rnd(2, 6), rnd(-4, 4), 2, rnd(20, 80), rnd(300, 450) * life);
+  document.body.appendChild(box);
+  setTimeout(() => box.remove(), 800);
+}
+document.addEventListener('pointerdown', e => { if (e.button === 0) clickFx(e.clientX, e.clientY); }, { capture: true, passive: true });
+// 12/20 화면 전환 이펙트: 삼각형이 화면 밖 사방에서 날아와 덮고(mid 실행) → 같은 방향으로 계속 날아가 빠짐
+function triTransition(mid) {
+  // 12/20: 동작 줄이기 설정이어도 재생(사용자 PC가 그 설정이라 헤일로·전환이 안 보였음, 사용자가 이펙트를 원함). Web Animations는 CSS 규칙에 안 막힘
+  if (!document.body.animate) { mid(false); return; }
+  const old = $('tx'); if (old) old.remove();
+  const box = document.createElement('div'); box.id = 'tx'; box.setAttribute('aria-hidden', 'true');
+  const veil = document.createElement('div'); veil.className = 'veil'; box.appendChild(veil);
+  const W = innerWidth, H = innerHeight, M = Math.max(W, H), R = Math.random;
+  const COL = TONE_FX[document.documentElement.dataset.tone] || TONE_FX.arona;
+  const ts = [];
+  for (let gy = 0; gy < 3; gy++) for (let gx = 0; gx < 4; gx++) {
+    const cx = (gx + .5 + (R() - .5) * .6) * W / 4, cy = (gy + .5 + (R() - .5) * .6) * H / 3;
+    const sz = M * (.28 + R() * .22), rot = R() * 360, t = document.createElement('div');
+    t.className = 't';
+    Object.assign(t.style, { left: cx - sz / 2 + 'px', top: cy - sz * .433 + 'px', width: sz + 'px', height: sz * .866 + 'px', background: COL[(R() * COL.length) | 0], opacity: 0 });
+    let dx = cx - W / 2, dy = cy - H / 2; const n = Math.hypot(dx, dy) || 1, d = M * 1.1;
+    dx = dx / n * d; dy = dy / n * d;
+    ts.push({ t, rot, dx, dy, spin: (R() - .5) * 120, delay: R() * 140 });
+    box.appendChild(t);
+  }
+  document.body.appendChild(box);
+  const ease = 'cubic-bezier(.2,.75,.25,1)', op = R() * .1 + .82;
+  const inn = ts.map(o => o.t.animate([
+    { transform: `translate(${o.dx}px,${o.dy}px) rotate(${o.rot + o.spin}deg) scale(.7)`, opacity: 0 },
+    { transform: `translate(0,0) rotate(${o.rot}deg) scale(1)`, opacity: op }], { duration: 420, delay: o.delay, easing: ease, fill: 'forwards' }).finished);
+  inn.push(veil.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 300, delay: 220, fill: 'forwards' }).finished);
+  Promise.all(inn).then(() => {
+    mid(true);
+    const out = ts.map(o => o.t.animate([
+      { transform: `translate(0,0) rotate(${o.rot}deg) scale(1)`, opacity: op },
+      { transform: `translate(${-o.dx}px,${-o.dy}px) rotate(${o.rot - o.spin}deg) scale(.7)`, opacity: 0 }], { duration: 460, delay: 80 + o.delay, easing: 'cubic-bezier(.6,0,.8,.3)', fill: 'forwards' }).finished);
+    out.push(veil.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 320, delay: 60, fill: 'forwards' }).finished);
+    Promise.all(out).then(() => box.remove(), () => box.remove());
+  }, () => { box.remove(); mid(false); });
+}
+function save() { try { localStorage.setItem(STORE, JSON.stringify(Object.assign({}, state, { result: null }))); } catch (e) {} }
+function load(d) {
+  let s = d && d.stus ? d : null;
+  if (!s) try { s = JSON.parse(localStorage.getItem(STORE)); } catch (e) {}
+  if (s) state = Object.assign(state, s);
+  state.stus = (state.stus || []).filter(x => byName.has(x.n));
+  if (state.filter !== 'have') state.filter = 'all'; // 없앤 필터(선호 있는 것·겹침) 저장값 정리
+  // 예전 저장값: 공통 목표 스탯(state.stat) → 학생별 스탯
+  for (const s of state.stus) { const ok = statsOf(byName.get(s.n)); if (!ok.includes(s.stat)) s.stat = ok.includes(state.stat) ? state.stat : ok[0]; }
+  delete state.stat;
+  if (state.result && !(state.result.stus || []).every(s => s.stat)) state.result = null;
+}
+
+// ---------- 학생 ----------
+function maxGain(st) {
+  const c = byName.get(st.n), g = B.expandGains(c.st[st.stat]);
+  let v = 0; for (let r = Math.max(1, st.rank) + 1; r <= Math.min(50, CAP[st.stars]); r++) v += g[r] || 0;
+  return v;
+}
+function renderHits() {
+  const q = $('q').value.trim();
+  if (!q) { $('hits').innerHTML = ''; return; }
+  const have = new Set(state.stus.map(s => s.n));
+  const m = D.chars.filter(c => c.n.includes(q) || c.s.includes(q)).slice(0, 16);
+  const fams = [...new Set(m.map(c => c.b))].filter(b => D.chars.filter(c => c.b === b).length > 1).slice(0, 3);
+  $('hits').innerHTML = fams.map(b => `<button class="fam" data-fam="${esc(b)}">＋ ${esc(b)} 계열 모두</button>`).join('') +
+    // 12/20: 일본 서버 전용 학생(data.js jp:1, 사용자 요청으로 미리 계획용 추가)은 이름 뒤에 " jp" 표시
+    m.map(c => `<button data-add="${esc(c.n)}" ${have.has(c.n) ? 'disabled' : ''}>${pf(c, 's')}${esc(c.n)}${c.jp ? ' <small class="small"> 🗾</small>' : ''}</button>`).join('') ||
+    '<span class="small">검색 결과가 없습니다.</span>';
+}
+// 12/20(사용자 요청): 새 학생은 목록 맨 위에 추가(먼저 추가한 학생이 아래로). 검색창 바로 아래라 추가 이펙트(stuFx)가 늘 보임. 예전엔 push(맨 아래). 추가했으면 true
+function addStu(n) {
+  if (state.stus.some(s => s.n === n)) return false;
+  state.stus.unshift({ n, stars: 5, rank: 1, stat: statsOf(byName.get(n))[0] });
+  return true;
+}
+// 12/20 학생 추가 이펙트(HANDOFF "인게임 이펙트 분석 보관" → 캐릭터 이동, 약 1초): 행이 살짝 내려앉으며 나타나고,
+//   초상화 위에 테마색 빛(밝게 → 진하게 가라앉음) → 하얗게 번쩍하며 커졌다 빠짐, 둘레에 삼각형 6~12개가 천천히 떠오르며 흐려짐(빠르게 날지 않음).
+//   크기는 전신 대신 초상화(36px)에 맞춰 줄임. 클릭 이펙트처럼 Web Animations라 동작 줄이기 설정과 무관(사용자 PC가 애니메이션 효과 끔). 여러 명이면 앞 4명만
+const STU_FX = {
+  arona: { glow: ['#f8f8f8', '#a8d8f8'], edge: '#48a8d8', tri: ['#58b8f8', '#48a8d8', '#68c8f8', '#58b8f8', '#c8f8f8', '#88f8f8', '#ffffff'] },
+  plana: { glow: ['#f8a8f8', '#c868d8'], edge: '#c868d8', tri: ['#f8c8f8', '#f8d8f8', '#f8c8f8', '#f8d8f8', '#ffffff', '#a8c0ff'] }
+};
+function stuFx(names) {
+  if (!names.length || !document.body.animate) return;
+  const T = STU_FX[document.documentElement.dataset.tone] || STU_FX.arona, R = Math.random, rnd = (a, b) => a + R() * (b - a);
+  names.slice(0, 4).forEach((n, k) => {
+    const row = document.querySelector(`#stus .stu[data-i="${state.stus.findIndex(s => s.n === n)}"]`), p = row && row.querySelector('.pf');
+    if (!p) return;
+    const dl = k * 90, r = p.getBoundingClientRect(), sz = r.width;
+    row.animate([{ opacity: 0, transform: 'translateY(-6px)' }, { opacity: 1, transform: 'none' }], { duration: 260, delay: dl, easing: 'ease-out', fill: 'backwards' });
+    p.animate([{ transform: 'scale(.85)' }, { transform: 'scale(1.06)', offset: .5 }, { transform: 'scale(1)' }], { duration: 850, delay: dl, easing: 'ease-out', fill: 'backwards' });
+    const box = document.createElement('div'); box.className = 'ck'; box.setAttribute('aria-hidden', 'true');
+    box.style.transform = `translate(${(r.left + sz / 2).toFixed(1)}px,${(r.top + r.height / 2).toFixed(1)}px)`;
+    const mk = (c, par) => { const e = document.createElement('i'); e.className = c; (par || box).appendChild(e); return e; };
+    // ①~④ 빛: 밝은 테마빛으로 덮임 → 진한 색으로 가라앉으며 반투명 → 하얗게 번쩍(커짐) → 빠짐
+    const g = mk('sg'); g.style.cssText = `width:${sz}px;height:${sz}px;margin:${-sz / 2}px 0 0 ${-sz / 2}px;border-radius:50%`;
+    g.animate([{ opacity: 0, background: T.glow[0], boxShadow: `0 0 0 2px #fff,0 0 10px 3px ${T.glow[0]}`, transform: 'scale(.7)' },
+      { opacity: .95, background: T.glow[0], boxShadow: `0 0 0 2px #fff,0 0 10px 3px ${T.glow[0]}`, transform: 'scale(1)', offset: .07 },
+      { opacity: .6, background: T.glow[1], boxShadow: `0 0 0 1px #fff,0 0 8px 2px ${T.glow[1]}`, transform: 'scale(1)', offset: .36 },
+      { opacity: 1, background: '#fff', boxShadow: `0 0 0 2px ${T.glow[1]},0 0 16px 6px #fff`, transform: 'scale(1.25)', offset: .5 },
+      { opacity: 0, background: '#fff', boxShadow: `0 0 0 0 ${T.glow[1]},0 0 20px 8px rgba(255,255,255,0)`, transform: 'scale(1.35)' }], { duration: 900, delay: dl, easing: 'ease-out', fill: 'both' });
+    // 삼각형: 정삼각형 위/아래 반반, 작은 것 5~9px + 큰 것 1~2개(12~16px), 일부 반투명. 흰 패널에서 연한 색이 안 보여 테마색 번짐을 줌
+    const nt = 6 + Math.floor(R() * 7), nBig = R() < .5 ? 1 : 2;
+    for (let i = 0; i < nt; i++) {
+      const s = i < nBig ? rnd(12, 16) : rnd(5, 9), a = R() * Math.PI * 2, rr = sz * rnd(.45, .95), tx = Math.cos(a) * rr, ty = Math.sin(a) * rr * .85;
+      const up = R() < .5 ? 0 : 180, op = R() < .3 ? .5 : 1, rise = -rnd(3, 8);
+      const tw = mk('tw'), t = mk('t', tw); tw.style.filter = `drop-shadow(0 0 1.5px ${T.edge})`;
+      Object.assign(t.style, { width: s.toFixed(1) + 'px', height: (s * .88).toFixed(1) + 'px', margin: `${(-s * .44).toFixed(1)}px 0 0 ${(-s / 2).toFixed(1)}px`, background: T.tri[Math.floor(R() * T.tri.length)] });
+      const P = (dy, sc) => `translate(${tx.toFixed(1)}px,${(ty + dy).toFixed(1)}px) rotate(${up}deg) scale(${sc})`;
+      t.animate([{ transform: P(0, .4), opacity: 0 }, { transform: P(rise * .3, 1), opacity: op, offset: .2 }, { transform: P(rise * .7, 1), opacity: op, offset: .65 },
+        { transform: P(rise, .9), opacity: 0 }], { duration: rnd(500, 750), delay: dl + rnd(60, 250), easing: 'ease-out', fill: 'both' });
+    }
+    document.body.appendChild(box);
+    setTimeout(() => box.remove(), dl + 1200);
+  });
+}
+function starPicker(i, v) {
+  // 둥근 별: 같은 색 테두리를 둥근 이음(stroke-linejoin:round)으로 둘러 꼭짓점을 부드럽게
+  const b = k => `<button type="button" role="radio" aria-checked="${k === v}" aria-label="${STAR_TEXT[k]}" data-star="${k}" class="${k === 5 ? 'blue ' : ''}${k <= v ? 'on' : ''}" tabindex="${k === v ? 0 : -1}"><img src="images/${k === 5 ? 'star_blue' : 'star'}.png" alt=""></button>`; // 12/19: SVG 별 → 인게임 별 아이콘(Fandom 위키 File:Star Icon.png·Star 2 Icon.png)
+  return `<span class="stars" role="radiogroup" aria-label="성급" data-i="${i}">${[1, 2, 3, 4, 5].map(b).join('')}</span>`;
+}
+function renderStus() {
+  $('stuCount').textContent = state.stus.length ? `${state.stus.length}명` : '';
+  $('stuHd').hidden = !state.stus.length; // 칸 이름 줄(학생 한 줄 행)
+  if (!state.stus.length) { $('stus').innerHTML = '<div class="empty">위에서 학생을 검색해 추가하세요. 같은 학생의 이격(수영복 등)도 따로 추가할 수 있습니다.</div>'; return; }
+  $('stus').innerHTML = state.stus.map((s, i) => {
+    const c = byName.get(s.n);
+    const cap = CAP[s.stars];
+    return `<div class="stu${s.pri ? ' pri' : ''}" data-i="${i}">
+      <div class="who">${pf(c)}<div><b>${esc(s.n)}</b><div class="meta">${STAT_NAME[s.stat]} +${maxGain(s)}까지 가능</div></div></div>
+      <div class="sp">${starPicker(i, s.stars)}</div>
+      <button class="pr" data-pri="${i}" aria-pressed="${!!s.pri}" aria-label="${esc(s.n)} 우선" title="켜면 이 학생을 랭크 50까지 먼저 채웁니다">우선</button>
+      <button class="x" data-del="${i}" aria-label="${esc(s.n)} 빼기">빼기</button>
+      <label class="fl">스탯<select id="sa-${i}" data-k="stat">${statsOf(c).map(k => `<option value="${k}" ${k === s.stat ? 'selected' : ''}>${STAT_NAME[k]}</option>`).join('')}</select></label>
+      <label class="fl rk">현재 랭크<input id="rk-${i}" data-k="rank" type="number" min="1" max="${cap}" inputmode="numeric" value="${s.rank}"></label>
+    </div>`;
+  }).join('');
+}
+
+// ---------- 선물 ----------
+function giftList() {
+  // sr = 일반 선물(기본 +20), ssr = 고급 선물(기본 +120). 데이터·이미지 키 이름은 그대로 둔다
+  const sr = D.sr.map((n, i) => ({ key: 'sr' + i, kind: 'sr', i, name: n, base: 20 }));
+  const ssr = D.ssr.map((n, i) => ({ key: 'ssr' + i, kind: 'ssr', i, name: n, base: 120 }));
+  return { sr, ssr };
+}
+const GL = giftList();
+const img = (key, name, cls) => `<img ${cls ? `class="${cls}" ` : ''}src="images/${key}.webp" alt="${esc(name)}" loading="lazy">`;
+function prefOf(c, g) { return g.kind === 'sr' ? (c.sr[g.i] || 20) : (c.ssr[g.i] || 120); }
+// 1~4 = 인게임 "선호 선물" 창의 얼굴 아이콘 단계(아래 → 위, 태그 일치 수 + 1).
+// 일반 선물 +20/40/60/80 → 1/2/3/4단계, 고급 선물 +120/180/240 → 2/3/4단계(고급은 2단계부터 시작)
+function level(g, v) { return g.kind === 'sr' ? v / 20 : v / 60; }
+// 12/20: 일반 선물 배정 기준 단계(2 = 활짝부터, 3 = 찡긋부터). solver에는 srBase(20/40)로 넘김
+function minLv() { return state.minLv === 3 ? 3 : 2; }
+function giftCell(g) {
+  // 12/20: 배정 기준 미만(찡긋 이상일 때 일반 선물 +40)은 칩을 숨김(처음엔 흐리게 했다가 사용자 요청으로 숨김)
+  const likes = state.stus.map(s => byName.get(s.n)).filter(c => prefOf(c, g) > g.base && (g.kind !== 'sr' || level(g, prefOf(c, g)) >= minLv()));
+  const ov = likes.length >= 2;
+  const n = state.inv[g.key] || 0;
+  const f = state.filter;
+  if (f === 'have' && !n) return '';
+  const chips = likes.sort((a, b) => prefOf(b, g) - prefOf(a, g)).map(c => {
+    const v = prefOf(c, g); return `<span class="chip l${level(g, v)}">${esc(c.s)} +${v}</span>`;
+  }).join('');
+  return `<div class="g k-${g.kind} ${ov ? 'ov' : ''}"><label for="iv-${g.key}" title="${esc(g.name)}">${img(g.key, g.name)}<span class="sr-only">${esc(g.name)}</span></label>
+    <input id="iv-${g.key}" data-inv="${g.key}" type="number" min="0" inputmode="numeric" value="${n || ''}" placeholder="0">
+    ${chips ? `<div class="p">${chips}</div>` : ''}</div>`;
+}
+function extraCell(e) {
+  if (state.filter === 'have' && !(state.inv[e.key] > 0)) return '';
+  const chips = ''; // 꽃다발·선택 상자는 학생별 칩을 따로 보여 주지 않음
+  return `<div class="g k-${e.key}"><label for="iv-${e.key}" title="${esc(e.name)}">${img(e.key, e.name)}<span class="sr-only">${esc(e.name)}</span></label>
+    <input id="iv-${e.key}" data-inv="${e.key}" type="number" min="0" inputmode="numeric" value="${state.inv[e.key] || ''}" placeholder="0">
+    ${chips ? `<div class="p">${chips}</div>` : ''}</div>`;
+}
+function renderGifts() {
+  document.querySelectorAll('.filter [data-f]').forEach(b => b.setAttribute('aria-pressed', b.dataset.f === state.filter));
+  const sec = (title, cells) => cells.trim() ? `${title ? `<h3 class="sub">${title}</h3>` : ''}<div class="gifts">${cells}</div>` : '';
+  $('giftArea').classList.toggle('folded', !!state.fold);
+  $('fold').textContent = state.fold ? '상세' : '요약'; $('fold').setAttribute('aria-pressed', !!state.fold);
+  document.querySelectorAll('.lvsel [data-lv]').forEach(b => b.setAttribute('aria-pressed', +b.dataset.lv === minLv()));
+  // 선물칸 순서는 항상 인게임 선물함 순서로 고정(12/19 사용자 요청): 일반 선물(아이템 ID 5000~) → 고급 선물(5100~) → 아름다운(5997)·반짝이는(5999) 꽃다발 → 선물 선택 상자.
+  // 학생을 골라도 순서는 바뀌지 않고, 학생별 선호는 칩으로만 보여 준다. data.js의 sr/ssr 배열이 이미 ID 순서다.
+  // (예전에는 고른 학생의 선호 단계가 높은 선물을 앞에 모았는데, 인게임 선물함을 보며 수량을 옮겨 적기 불편해서 바꿈)
+  const bq = k => extraCell(EXTRA.find(e => e.key === k));
+  // 선택 상자도 같은 목록 맨 끝에 둔다(12/19 사용자 요청: 별도 "선택 상자 · 합성" 칸 제거)
+  const html = sec('', [...GL.sr, ...GL.ssr].map(g => giftCell(g)).join('') + bq('bq240') + bq('bq120') + bq('box'));
+  $('giftArea').innerHTML = html || '<div class="empty">조건에 맞는 선물이 없습니다.</div>';
+  updateSum();
+}
+function updateSum() {
+  let kinds = 0, total = 0;
+  for (const g of [...GL.sr, ...GL.ssr]) { const n = state.inv[g.key] || 0; if (n) { kinds++; total += n; } }
+  // (보유 수량 합계 표시는 사용자 요청으로 제거)
+}
+
+// ---------- 계산 ----------
+function buildInput() {
+  const students = state.stus.map(s => {
+    const c = byName.get(s.n);
+    return { rank: Math.min(50, Math.max(1, +s.rank || 1)), xp: 0, cap: Math.min(50, CAP[s.stars]), gain: B.expandGains(c.st[s.stat]), w: W_OF(s.stat), pri: !!s.pri, sr: c.sr, ssr: c.ssr };
+  });
+  const inv = { sr: GL.sr.map(g => state.inv[g.key] | 0), ssr: GL.ssr.map(g => state.inv[g.key] | 0), bq120: state.inv.bq120 | 0, bq240: state.inv.bq240 | 0, box: state.inv.box | 0, key: 0 }; // key 0 = 합성 안 함(기동석 입력 제거)
+  return { students, inv, srBase: minLv() === 3 ? 40 : 20 };
+}
+let worker = null;
+function run() {
+  if (!state.stus.length) { $('status').textContent = '학생을 먼저 추가하세요.'; return; }
+  const input = buildInput();
+  const runs = RUNS, opts = { ms: 600 }; // 랭크를 못 올리는 선물은 항상 남김(solver)
+  const snap = { stus: JSON.parse(JSON.stringify(state.stus)) };
+  $('run').disabled = true; $('status').textContent = '계산 중…';
+  // 12/20: 결과는 전환 이펙트가 화면을 덮은 사이에 그리고 바로 이동(덮지 못하면 예전처럼 부드럽게 스크롤)
+  const done = res => { $('run').disabled = false; $('status').textContent = ''; state.result = Object.assign({ res }, snap); triTransition(covered => { render(); $('out').scrollIntoView({ behavior: covered ? 'instant' : 'smooth', block: 'start' }); }); };
+  try {
+    if (worker) worker.terminate();
+    worker = new Worker('worker.js');
+    worker.onmessage = e => {
+      if (e.data.type === 'progress') $('status').textContent = `계산 중… ${e.data.i}/${e.data.runs}회`;
+      else done(e.data.res);
+    };
+    worker.onerror = ev => { ev.preventDefault(); worker = null; inline(); };
+    worker.postMessage({ input, opts, runs });
+  } catch (e) { inline(); }
+  function inline() { // 워커를 못 쓰는 환경: 화면에서 직접
+    let best = null, i = 0;
+    const step = () => {
+      const r = B.solve(input, Object.assign({}, opts, { seed: 1000 + i * 7919 }));
+      if (!best || r.key > best.key) best = r;
+      if (++i < runs) { $('status').textContent = `계산 중… ${i}/${runs}회`; setTimeout(step, 0); } else done(best);
+    };
+    setTimeout(step, 0);
+  }
+}
+function giftName(g, c) {
+  if (g.kind === 'sr') return D.sr[g.idx];
+  if (g.kind === 'ssr') return D.ssr[g.idx];
+  if (g.kind === 'bq120') return '반짝이는 꽃다발';
+  if (g.kind === 'bq240') return '아름다운 꽃다발';
+  if (g.kind === 'box') {
+    if (!c) return '선물 선택 상자';
+    const v = Math.max(...c.sr), i = c.sr.indexOf(v);
+    return v > 20 ? `선물 선택 상자 → ${D.sr[i]}` : '선물 선택 상자';
+  }
+  return g.kind;
+}
+function render() {
+  const R = state.result;
+  if (!R) { $('out').hidden = true; return; }
+  const res = R.res, snOf = i => STAT_NAME[R.stus[i].stat];
+  $('out').hidden = false;
+  const gk = g => g.kind === 'sr' || g.kind === 'ssr' ? g.kind + g.idx : g.kind; // 이미지 파일 키
+  const ic = (g, name) => img(gk(g), name, 'ico');
+  // 12/20(사용자 요청): 결과 카드는 학생 목록 순서(새 학생이 위) 그대로, 단 '우선' 켠 학생을 맨 앞으로(같은 묶음 안은 목록 순서 유지). 겹침 표 열은 목록 순서
+  const order = res.students.map((r, i) => i).sort((a, b) => !!R.stus[b].pri - !!R.stus[a].pri);
+  const cards = order.map(i => {
+    const r = res.students[i], s = R.stus[i], c = byName.get(s.n);
+    const pct = r.cap > r.from ? Math.round((r.to - r.from) / (r.cap - r.from) * 100) : 100;
+    const capShown = CAP[s.stars] || r.cap;
+    const gifts = r.gifts.slice().sort((a, b) => b.xp - a.xp || b.n - a.n).map(g => `<li><span>${ic(g, giftName(g, c))}${esc(giftName(g, c))} ×${g.n}</span><span>+${g.xp}</span></li>`).join('') || '<li><span class="small">우선순위 낮음</span></li>';
+    return `<div class="rc${s.pri ? ' pri' : ''}"><div class="hd"><span class="who" style="display:flex;gap:8px;align-items:center">${pf(c, 's')}<b>${esc(s.n)}</b>${s.pri ? '<span class="tag">우선</span>' : ''}</span><span class="plus">${snOf(i)} +${r.gain}</span></div>
+      <div class="rk">랭크 ${r.from} → ${r.to} <span class="small">/ 상한 ${capShown}${capShown > 50 ? '' : ''}</span></div>
+      <div class="bar" aria-hidden="true"><i style="width:${pct}%"></i></div>
+      <ul>${gifts}</ul></div>`;
+  }).join('');
+  // (선택 상자 합성 안내는 12/19 사용자 요청으로 제거)
+  // (남는 선물 안내는 사용자 요청으로 제거)
+  // 겹침 표: 선택한 학생 중 2명 이상이 기본보다 좋아하는 보유 선물
+  const cs = R.stus.map(s => byName.get(s.n));
+  const rows = [...GL.ssr, ...GL.sr].filter(g => (state.inv[g.key] || 0) > 0 && cs.filter(c => prefOf(c, g) > g.base).length >= 2);
+  const given = (g, i) => (res.students[i].gifts.find(x => x.kind === g.kind && x.idx === g.i) || {}).n || 0;
+  // 겹침 표는 기본으로 접어 두고, 상세/요약 버튼으로 펼침·접기 (state.ovOpen)
+  const table = rows.length ? `<div class="ovhd"><h3 class="sub">선호가 겹치는 선물은 이렇게 나눴습니다 <small class="small">${rows.length}종</small></h3>
+    <button id="ovToggle" class="fold" type="button" aria-expanded="${!!state.ovOpen}" aria-controls="ovBody">${state.ovOpen ? '접기' : '상세'}</button></div>
+    <div id="ovBody" ${state.ovOpen ? '' : 'hidden'}><div class="scroll"><table><thead><tr><th>선물 (보유)</th>${cs.map(c => `<th>${esc(c.s)}</th>`).join('')}</tr></thead><tbody>
+    ${rows.map(g => `<tr><td>${img(g.key, g.name, 'ico')}${esc(g.name)} (${state.inv[g.key]})</td>${cs.map((c, i) => { const n = given(g, i), v = prefOf(c, g); return `<td class="${n ? 'got' : ''}">+${v}${n ? ` <span class="x">×${n}</span>` : ''}</td>`; }).join('')}</tr>`).join('')}
+    </tbody></table></div><p class="small">칸의 숫자는 그 학생이 받을 때의 XP, 노란 칸의 ×n은 실제로 준 개수입니다.</p></div>` : '';
+  $('result').innerHTML = `<div class="res">${cards}</div>${table}`;
+  const ot = $('ovToggle');
+  if (ot) ot.onclick = () => { state.ovOpen = !state.ovOpen; $('ovBody').hidden = !state.ovOpen; ot.textContent = state.ovOpen ? '접기' : '상세'; ot.setAttribute('aria-expanded', state.ovOpen); save(); hot(); };
+}
+
+// ---------- 이벤트 ----------
+function refreshAll() { renderStus(); renderGifts(); renderHits(); render(); }
+$('q').addEventListener('input', renderHits);
+$('hits').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  const added = [];
+  if (b.dataset.add && addStu(b.dataset.add)) added.push(b.dataset.add);
+  if (b.dataset.fam) D.chars.filter(c => c.b === b.dataset.fam).reverse().forEach(c => { if (addStu(c.n)) added.push(c.n); }); // 12/20: 맨 위에 하나씩 넣으므로 거꾸로 넣어야 계열 안 순서 유지
+  renderStus(); renderGifts(); renderHits(); save(); hot(); stuFx(added.reverse()); // 이펙트는 위에서부터 차례로
+});
+function setStars(i, v) {
+  const s = state.stus[i]; s.stars = v; s.rank = Math.min(CAP[v], s.rank);
+  renderStus(); save(); hot();
+  const el = document.querySelector(`.stars[data-i="${i}"] [data-star="${v}"]`); if (el) el.focus();
+}
+$('stus').addEventListener('click', e => {
+  const st = e.target.closest('[data-star]');
+  if (st) { setStars(+st.parentNode.dataset.i, +st.dataset.star); return; }
+  const pr = e.target.closest('[data-pri]');
+  if (pr) { const s = state.stus[+pr.dataset.pri]; s.pri = !s.pri; renderStus(); save(); hot(); const el = document.querySelector(`[data-pri="${pr.dataset.pri}"]`); if (el) el.focus(); return; }
+  const b = e.target.closest('[data-del]'); if (!b) return;
+  state.stus.splice(+b.dataset.del, 1); renderStus(); renderGifts(); renderHits(); save(); hot();
+});
+// 별: ←→로 한 칸씩
+$('stus').addEventListener('keydown', e => {
+  const st = e.target.closest('[data-star]'); if (!st) return;
+  const d = e.key === 'ArrowRight' || e.key === 'ArrowUp' ? 1 : e.key === 'ArrowLeft' || e.key === 'ArrowDown' ? -1 : 0; if (!d) return;
+  e.preventDefault(); setStars(+st.parentNode.dataset.i, Math.min(5, Math.max(1, +st.dataset.star + d)));
+});
+// 학생 목록 엑셀식 이동(12/19 사용자 요청): 스탯·현재 랭크 칸에서 ←→는 칸 순서대로(행 끝에서 다음 행), ↑↓는 위·아래 학생의 같은 칸, Enter는 다음 칸.
+// 칸을 떠나면 change → renderStus()로 목록 전체가 다시 그려져 포커스가 사라지므로, 값을 먼저 반영해 다시 그린 뒤 id(sa-i / rk-i)로 포커스를 옮긴다.
+// 스탯 선택칸의 방향키 값 변경은 막힘 → 스탯은 마우스나 Alt+↓(목록 열기)로 바꿈
+$('stus').addEventListener('focusin', e => { if (e.target.dataset.k === 'rank') setTimeout(() => e.target.select(), 0); });
+$('stus').addEventListener('keydown', e => {
+  const cur = e.target, k = cur.dataset.k; if (!k || e.isComposing || e.altKey) return;
+  const card = cur.closest('.stu'); if (!card) return;
+  const i = +card.dataset.i, n = state.stus.length, col = k === 'stat' ? 0 : 1;
+  let ti = i, tc = col;
+  if (e.key === 'ArrowRight' || (e.key === 'Enter' && !e.shiftKey)) { tc++; if (tc > 1) { tc = 0; ti++; } }
+  else if (e.key === 'ArrowLeft' || (e.key === 'Enter' && e.shiftKey)) { tc--; if (tc < 0) { tc = 1; ti--; } }
+  else if (e.key === 'ArrowDown') ti++;
+  else if (e.key === 'ArrowUp') ti--;
+  else return;
+  e.preventDefault(); // 숫자칸 ↑↓ 증감·선택칸 방향키 값 변경 막기
+  if (ti < 0 || ti >= n) return;
+  const s = state.stus[i];
+  if (k === 'stat') s.stat = cur.value;
+  else s.rank = Math.min(CAP[s.stars], Math.max(1, parseInt(cur.value) || 1));
+  renderStus(); save(); hot();
+  const next = document.getElementById((tc ? 'rk-' : 'sa-') + ti);
+  if (next) { next.focus(); next.scrollIntoView({ block: 'nearest' }); }
+});
+$('stus').addEventListener('change', e => {
+  const el = e.target, card = el.closest('.stu'); if (!card || !el.dataset.k) return;
+  const s = state.stus[+card.dataset.i], k = el.dataset.k;
+  if (k === 'stat') s.stat = el.value;
+  if (k === 'rank') s.rank = Math.min(CAP[s.stars], Math.max(1, parseInt(el.value) || 1));
+  renderStus(); save(); hot();
+});
+$('giftArea').addEventListener('input', e => {
+  const k = e.target.dataset.inv; if (!k) return;
+  const v = Math.max(0, parseInt(e.target.value) || 0);
+  if (v) state.inv[k] = v; else delete state.inv[k];
+  updateSum(); save(); hot();
+});
+// 엑셀식 이동: ←→는 칸 순서대로, ↑↓는 바로 위·아래 칸, Enter는 다음 칸. 칸에 들어가면 값 전체 선택
+$('giftArea').addEventListener('focusin', e => { if (e.target.dataset.inv) setTimeout(() => e.target.select(), 0); });
+$('giftArea').addEventListener('keydown', e => {
+  const cur = e.target; if (!cur.dataset.inv || e.isComposing) return;
+  const all = [...$('giftArea').querySelectorAll('input[data-inv]')], i = all.indexOf(cur);
+  let next = null;
+  if (e.key === 'ArrowRight' || (e.key === 'Enter' && !e.shiftKey)) next = all[i + 1];
+  else if (e.key === 'ArrowLeft' || (e.key === 'Enter' && e.shiftKey)) next = all[i - 1];
+  else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+    const a = cur.getBoundingClientRect(), dir = e.key === 'ArrowDown' ? 1 : -1;
+    let best = Infinity;
+    for (const el of all) {
+      const b = el.getBoundingClientRect(), dy = (b.top - a.top) * dir;
+      if (dy < 8) continue; // 같은 줄은 제외
+      const score = dy * 4 + Math.abs(b.left - a.left);
+      if (score < best) { best = score; next = el; }
+    }
+  } else return;
+  e.preventDefault(); // 숫자칸의 ↑↓ 증감 막기
+  if (next) { next.focus(); next.scrollIntoView({ block: 'nearest' }); }
+});
+document.querySelector('.filter').addEventListener('click', e => {
+  const b = e.target.closest('[data-f]'); if (!b) return;
+  state.filter = b.dataset.f; renderGifts(); save(); hot();
+});
+// 두 번 눌러 확정하는 버튼: 첫 클릭은 5초 동안 확인 대기(옆에 줄어드는 타이머 링), 그 안에 다시 누르면 실행
+// 링은 CSS 애니메이션 대신 스크립트로 줄인다 (Windows "애니메이션 효과" 끔 = prefers-reduced-motion이면 CSS 애니메이션이 멈추므로)
+const RING = 50.27;
+function confirmButton(b, label, onConfirm) {
+  let timer = 0, raf = 0, t0 = 0;
+  const arc = b.querySelector('.arc'), lbl = b.querySelector('.lbl');
+  const tick = t => { const p = Math.min(1, (t - t0) / 5000); arc.style.strokeDashoffset = RING * p; if (p < 1 && timer) raf = requestAnimationFrame(tick); };
+  const disarm = () => { cancelAnimationFrame(raf); clearTimeout(timer); timer = 0; b.classList.remove('armed'); lbl.textContent = label; };
+  b.addEventListener('click', () => {
+    if (!timer) {
+      lbl.textContent = '한 번 더 누르면 삭제합니다';
+      b.classList.add('armed'); // 링 표시
+      timer = setTimeout(disarm, 5000);
+      arc.style.strokeDashoffset = 0; t0 = performance.now(); raf = requestAnimationFrame(tick);
+      return;
+    }
+    disarm(); onConfirm();
+  });
+}
+confirmButton($('clear'), '수량 모두 지우기', () => { state.inv = {}; renderGifts(); save(); hot(); });
+// 저장값 지우기: 이 브라우저 localStorage에 남긴 입력(학생·성급·랭크·스탯·우선·선물 수량·접기 상태)을 지우고 처음 상태로
+confirmButton($('reset'), '저장값 지우기', () => {
+  try { localStorage.removeItem(STORE); } catch (e) {}
+  state = { stus: [], inv: {}, keep: true, filter: 'all', result: null };
+  $('q').value = ''; refreshAll();
+});
+$('fold').addEventListener('click', () => { state.fold = !state.fold; renderGifts(); save(); hot(); });
+document.querySelector('.lvsel').addEventListener('click', e => { const b = e.target.closest('[data-lv]'); if (!b) return; state.minLv = +b.dataset.lv; renderGifts(); save(); hot(); });
+$('run').addEventListener('click', run);
+addEventListener('claude:export', e => {
+  const R = state.result; if (!R) return;
+  const rows = [];
+  R.res.students.forEach((r, i) => r.gifts.forEach(g => rows.push({ 학생: R.stus[i].n, 선물: giftName(g, byName.get(R.stus[i].n)), 개수: String(g.n), 'XP(개당)': String(g.xp), 랭크: `${r.from}→${r.to}` })));
+  e.detail.setRows('#result', rows);
+});
+
+const H = window.claude && window.claude.hot;
+function hot() { }
+if (H) H.snapshot(() => JSON.parse(JSON.stringify(state)));
+function start(d) { load(d); refreshAll(); }
+if (H && H.ready) H.ready(start); else start(H && H.data ? H.data : null);
+// 12/20 B안(live.js): SchaleDB 새 데이터 받기(하루 1회, 새 데이터는 다음에 열 때 반영) + 푸터에 지금 쓰는 학생 데이터 출처 표시
+const fmtD = t => { const d = new Date(t); return `${d.getMonth() + 1}/${d.getDate()}`; };
+const srcNow = () => D.from && D.from.kind === 'schale' ? `SchaleDB ${fmtD(D.from.at)} 받음` : `내장본(${(D.from && D.from.built) || ''})`;
+function showSrc(msg) { const el = $('dataSrc'); if (el) el.innerHTML = '학생 데이터: ' + msg; }
+showSrc(srcNow());
+if (window.BondLive) BondLive.refresh().then(r => {
+  if (!r) return;
+  showSrc(r.changed ? `SchaleDB ${fmtD(r.at)} 받음 — 새 데이터${r.added > 0 ? `(학생 +${r.added}명)` : ''}는 다시 열면 반영 <button type="button" id="liveApply" class="fold">지금 반영</button>` : `SchaleDB ${fmtD(r.at)} 받음`);
+}).catch(e => { showSrc(srcNow() + ' · 새로 받기 실패'); console.warn('SchaleDB 받기 실패', e); });
+document.addEventListener('click', e => { if (e.target.id === 'liveApply') location.reload(); }); // 입력값은 localStorage에 저장돼 있어 새로고침해도 유지
+}
+</script>
+</body>
+</html>

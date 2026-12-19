@@ -1,0 +1,10 @@
+# 배포(GitHub Pages)할 파일만 올림 — 작업 메모·참고 이미지·도구는 로컬 전용
+/*
+!/index.html
+!/data.js
+!/live.js
+!/solver.js
+!/worker.js
+!/images/
+!/.gitignore
+!/.gitattributes
