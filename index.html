@@ -375,7 +375,9 @@ function pickHalo(tone) {
   $('halo').classList.remove('heart');
   $('haloImg').src = src;
   const fx = $('haloFx').style;
-  fx.setProperty('--hm', `url(${src})`); fx.setProperty('--f1', HALO_FX[k][0]); fx.setProperty('--f2', HALO_FX[k][1]);
+  // 12/20 6차(사용자: 조각이 가운데서 뿜어져 나오는 것처럼 보임): 원본 PNG는 링 본체(알파 161+) 둘레에 옅은 번짐(알파 ≤80)이 넓어
+  //   그 번짐까지 mask에 들어가 링 바깥 빈 곳에도 방사형 줄무늬가 보였음 → 링 본체만 남긴 mask 전용 PNG(halo_*_m.png: 알파 90 이하 0, 170 이상 255, 사이 smoothstep)로 교체. 회전·방사형은 그대로
+  fx.setProperty('--hm', `url(images/halo_${k}_m.png)`); fx.setProperty('--f1', HALO_FX[k][0]); fx.setProperty('--f2', HALO_FX[k][1]);
 }
 // 둥실둥실 + 조각 흐름 + 은은한 색 변화. CSS 애니메이션은 동작 줄이기 설정에서 막히므로 스크립트로(영상 기준 진폭: 위아래 약 ±6px, 기울기 ±1.2°)
 // 12/20 5차: 큰 헤일로(원래대로) + 하트 버튼(크기에 맞춰 위아래 ±2px)
