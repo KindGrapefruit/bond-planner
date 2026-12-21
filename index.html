@@ -540,7 +540,10 @@ function renderHits() {
 // 12/20(사용자 요청): 새 학생은 목록 맨 위에 추가(먼저 추가한 학생이 아래로). 검색창 바로 아래라 추가 이펙트(stuFx)가 늘 보임. 예전엔 push(맨 아래). 추가했으면 true
 function addStu(n) {
   if (state.stus.some(s => s.n === n)) return false;
-  state.stus.unshift({ n, stars: 5, rank: 1, stat: statsOf(byName.get(n))[0] });
+  // 12/22(사용자 요청): 빼기로 뺀 학생은 state.past에 성급·랭크·스탯이 남아 있어, 다시 추가하면 그 값으로 복원('우선'은 복원 안 함)
+  const p = (state.past || {})[n], ok = statsOf(byName.get(n));
+  state.stus.unshift(p ? { n, stars: p.stars, rank: p.rank, stat: ok.includes(p.stat) ? p.stat : ok[0] } : { n, stars: 5, rank: 1, stat: ok[0] });
+  if (p) delete state.past[n];
   return true;
 }
 // 12/20 학생 추가 이펙트(HANDOFF "인게임 이펙트 분석 보관" → 캐릭터 이동, 약 1초): 행이 살짝 내려앉으며 나타나고,
@@ -777,7 +780,9 @@ $('stus').addEventListener('click', e => {
   const pr = e.target.closest('[data-pri]');
   if (pr) { const s = state.stus[+pr.dataset.pri]; s.pri = !s.pri; renderStus(); save(); hot(); const el = document.querySelector(`[data-pri="${pr.dataset.pri}"]`); if (el) el.focus(); return; }
   const b = e.target.closest('[data-del]'); if (!b) return;
-  state.stus.splice(+b.dataset.del, 1); renderStus(); renderGifts(); renderHits(); save(); hot();
+  const [x] = state.stus.splice(+b.dataset.del, 1); // 12/22: 뺀 학생의 값은 state.past에 보관(addStu가 복원, 저장값 지우기 때 함께 지워짐)
+  if (x) (state.past || (state.past = {}))[x.n] = { stars: x.stars, rank: x.rank, stat: x.stat };
+  renderStus(); renderGifts(); renderHits(); save(); hot();
 });
 // 별: ←→로 한 칸씩
 $('stus').addEventListener('keydown', e => {
