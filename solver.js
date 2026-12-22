@@ -79,10 +79,18 @@
     // 선물 종류 목록
     const types = [];
     // ok[s]: 학생 s에게 줄 수 있는지. 일반 선호(SR 20·SSR 120, 기본값)인 선물은 주지 않는다 (호·선호·최애만 투자). 꽃다발은 선호와 무관해 항상 허용
+    // 12/22 최고 효율(input.best, 사용자 요청): 목록에서 그 선물을 가장 높게 받는 학생에게만 허용(예: 240 학생이 있으면 180 학생은 불가).
+    //   최고값 학생이 상한이라 못 받아도 다음 학생에게 주지 않고 남김(나중에 그 선물을 더 좋아하는 학생이 추가될 수 있으므로 킵). 꽃다발은 모두 같은 값이라 영향 없음
+    const bestOk = (xp, base) => {
+      const ok = xp.map(v => (base ? v > base : true));
+      if (!input.best) return ok;
+      const top = Math.max(...xp.filter((v, s) => ok[s]));
+      return ok.map((o, s) => o && xp[s] === top);
+    };
     const add = (kind, idx, count, xpOf, craft, base) => {
       if (count <= 0) return;
       const xp = input.students.map(xpOf);
-      types.push({ kind, idx, count, xp, craft, ok: xp.map(v => (base ? v > base : true)) });
+      types.push({ kind, idx, count, xp, craft, ok: bestOk(xp, base) });
     };
     // 12/20: input.srBase = 일반 선물 배정 기준(이 값 "초과"만 배정). 20 = 활짝(+40)부터(기본), 40 = 찡긋(+60)부터. 선택 상자에도 같은 기준. 고급 선물은 원래 찡긋(+180)부터라 그대로
     const srBase = input.srBase === 40 ? 40 : 20;
@@ -96,7 +104,7 @@
     const craftable = keys > 0 && types.some(t => t.craft);
     let BOX = -1;
     // 상자 칸에는 합성으로 만들 수 있는 최대치(기동석 수)까지 미리 넣어 두고, 실제 배정은 boxCap()으로 제한한다
-    if (invBox > 0 || craftable) { BOX = types.length; const bx = input.students.map(boxXp); types.push({ kind: 'box', idx: 0, count: invBox + (craftable ? keys : 0), xp: bx, craft: false, ok: bx.map(v => v > srBase) }); }
+    if (invBox > 0 || craftable) { BOX = types.length; const bx = input.students.map(boxXp); types.push({ kind: 'box', idx: 0, count: invBox + (craftable ? keys : 0), xp: bx, craft: false, ok: bestOk(bx, srBase) }); }
     const G = types.length;
 
     // cnt[g*O + o]

@@ -141,12 +141,17 @@ button.go:disabled{opacity:.6;cursor:wait}
 #giftArea.folded .g .p{display:none}
 .fold{min-height:34px;padding:2px 12px;font:600 14px "Noto Sans KR",sans-serif;border-radius:99px}
 /* 12/20: 일반 선물 배정 기준 세그먼트 버튼(기준 미만 칩은 giftCell에서 숨김). 게임에 단계 이름이 없어 글자 대신 인게임 얼굴 아이콘(SchaleDB images/ui/Cafe_Interaction_Gift_02=활짝·03=찡긋) + "이상" */
-.lvsel{display:inline-flex;gap:0;margin-left:6px}
+.lvsel{display:inline-flex;gap:0;margin-left:6px;position:relative;z-index:30} /* 12/22: 최고 효율 말풍선이 아래 선물칸 위로 오도록 */
 /* 제목 줄(h2)은 baseline 정렬이라 아이콘 버튼과 요약/상세 버튼 높이가 어긋남 → 버튼끼리 세로 가운데 정렬 */
 section>h2>.fold,section>h2>.lvsel{align-self:center}
 .lvsel .fold{display:inline-flex;align-items:center;gap:4px}.lvsel img{width:22px;height:22px}
-.lvsel .fold{border-radius:0}.lvsel .fold:first-child{border-radius:99px 0 0 99px}.lvsel .fold:last-child{border-radius:0 99px 99px 0;margin-left:-1.5px}
+.lvsel .fold{border-radius:0}.lvsel .fold:first-child{border-radius:99px 0 0 99px}.lvsel .fold:last-child{border-radius:0 99px 99px 0}.lvsel .fold+.fold{margin-left:-1.5px}
 .lvsel .fold[aria-pressed=true]{background:var(--blue);border-color:var(--blue);color:#fff}
+/* 12/22 세 번째 버튼 = 최고 효율(하트 아이콘 = SchaleDB Cafe_Interaction_Gift_04 → images/face4.png). 두 기존 버튼의 title 툴팁은 사용자 요청으로 삭제하고,
+   하트 옆 느낌표(.tipi)에 마우스를 올리거나 누르면 설명 말풍선(data-tip)을 띄움 */
+.lvsel .tipi{position:relative;display:inline-grid;place-items:center;width:17px;height:17px;border-radius:50%;background:#f2909a;color:#fff;font:800 12px/1 "Noto Sans KR",sans-serif;cursor:help}
+.lvsel .tipi::after{content:attr(data-tip);position:absolute;top:calc(100% + 10px);right:-14px;z-index:20;width:max-content;max-width:min(260px,80vw);padding:8px 11px;border-radius:10px;background:light-dark(#0d2340,#e6f0ff);color:light-dark(#fff,#0d2340);font:500 13px/1.5 "Noto Sans KR",sans-serif;text-align:left;white-space:pre-line;box-shadow:0 4px 14px rgba(0,0,0,.18);opacity:0;visibility:hidden;transition:opacity .12s;pointer-events:none}
+.lvsel .tipi:hover::after{opacity:1;visibility:visible}
 .ringbtn{display:inline-flex;align-items:center;gap:8px}
 .ovhd{display:flex;align-items:center;gap:10px;margin-top:18px}
 .ovhd h3.sub{margin:0}
@@ -283,7 +288,7 @@ header::before{content:"";position:absolute;inset:0;background:var(--tri-hd,none
 
     <section>
       <h2>보유 선물 <button id="fold" class="fold" type="button" aria-pressed="false">요약</button>
-        <span class="lvsel" role="group" aria-label="일반 선물을 줄 선호 단계" title="일반 선물·선택 상자를 줄 최소 선호 아이콘(고급 선물은 항상 왼쪽 아이콘 이상, 꽃다발은 항상 줌)"><button class="fold" type="button" data-lv="3" aria-label="선호 3단계 이상"><img src="images/face3.png" alt=""> 이상</button><button class="fold" type="button" data-lv="2" aria-label="선호 2단계 이상"><img src="images/face2.png" alt=""> 이상</button></span></h2>
+        <span class="lvsel" role="group" aria-label="선물을 줄 기준"><button class="fold" type="button" data-lv="3" aria-label="선호 3단계 이상"><img src="images/face3.png" alt=""> 이상</button><button class="fold" type="button" data-lv="2" aria-label="선호 2단계 이상"><img src="images/face2.png" alt=""> 이상</button><button class="fold" type="button" data-lv="4" aria-label="최고 효율만: 선물마다 목록에서 가장 많이 오르는 학생에게만 줌(찡긋 이상), 남은 선물은 남김"><img src="images/face4.png" alt=""><span class="tipi" aria-hidden="true" data-tip="선물마다 목록에서 가장 많이 오르는 학생에게만 줍니다(찡긋 이상). 남은 선물은 다음을 위해 남깁니다.&#10;예: +240 학생이 있으면 +180 학생에게는 주지 않습니다.">!</span></button></span></h2>
       <div class="row filter" role="group" aria-label="선물 보기">
         <button data-f="all" aria-pressed="true">전체</button>
         <button data-f="have" aria-pressed="false">보유 중</button>
@@ -624,10 +629,14 @@ function prefOf(c, g) { return g.kind === 'sr' ? (c.sr[g.i] || 20) : (c.ssr[g.i]
 // 일반 선물 +20/40/60/80 → 1/2/3/4단계, 고급 선물 +120/180/240 → 2/3/4단계(고급은 2단계부터 시작)
 function level(g, v) { return g.kind === 'sr' ? v / 20 : v / 60; }
 // 12/20: 일반 선물 배정 기준 단계(2 = 활짝부터, 3 = 찡긋부터). solver에는 srBase(20/40)로 넘김
-function minLv() { return state.minLv === 3 ? 3 : 2; }
+// 12/22: state.minLv 4 = 최고 효율(사용자 요청). 기준 단계는 찡긋(3)과 같고, 그 위에 "목록 최고값 학생만"을 더함(solver input.best)
+function isBest() { return state.minLv === 4; }
+function minLv() { return state.minLv === 3 || isBest() ? 3 : 2; }
 function giftCell(g) {
   // 12/20: 배정 기준 미만(찡긋 이상일 때 일반 선물 +40)은 칩을 숨김(처음엔 흐리게 했다가 사용자 요청으로 숨김)
-  const likes = state.stus.map(s => byName.get(s.n)).filter(c => prefOf(c, g) > g.base && (g.kind !== 'sr' || level(g, prefOf(c, g)) >= minLv()));
+  let likes = state.stus.map(s => byName.get(s.n)).filter(c => prefOf(c, g) > g.base && (g.kind !== 'sr' || level(g, prefOf(c, g)) >= minLv()));
+  // 12/22 최고 효율: 목록 최고값 학생의 칩만 남김(계산에서도 그 학생들에게만 줌)
+  if (isBest() && likes.length) { const top = Math.max(...likes.map(c => prefOf(c, g))); likes = likes.filter(c => prefOf(c, g) === top); }
   const ov = likes.length >= 2;
   const n = state.inv[g.key] || 0;
   const f = state.filter;
@@ -651,7 +660,7 @@ function renderGifts() {
   const sec = (title, cells) => cells.trim() ? `${title ? `<h3 class="sub">${title}</h3>` : ''}<div class="gifts">${cells}</div>` : '';
   $('giftArea').classList.toggle('folded', !!state.fold);
   $('fold').textContent = state.fold ? '상세' : '요약'; $('fold').setAttribute('aria-pressed', !!state.fold);
-  document.querySelectorAll('.lvsel [data-lv]').forEach(b => b.setAttribute('aria-pressed', +b.dataset.lv === minLv()));
+  document.querySelectorAll('.lvsel [data-lv]').forEach(b => b.setAttribute('aria-pressed', +b.dataset.lv === (isBest() ? 4 : minLv())));
   // 선물칸 순서는 항상 인게임 선물함 순서로 고정(12/19 사용자 요청): 일반 선물(아이템 ID 5000~) → 고급 선물(5100~) → 아름다운(5997)·반짝이는(5999) 꽃다발 → 선물 선택 상자.
   // 학생을 골라도 순서는 바뀌지 않고, 학생별 선호는 칩으로만 보여 준다. data.js의 sr/ssr 배열이 이미 ID 순서다.
   // (예전에는 고른 학생의 선호 단계가 높은 선물을 앞에 모았는데, 인게임 선물함을 보며 수량을 옮겨 적기 불편해서 바꿈)
@@ -674,7 +683,7 @@ function buildInput() {
     return { rank: Math.min(50, Math.max(1, +s.rank || 1)), xp: 0, cap: Math.min(50, CAP[s.stars]), gain: B.expandGains(c.st[s.stat]), w: W_OF(s.stat), pri: !!s.pri, sr: c.sr, ssr: c.ssr };
   });
   const inv = { sr: GL.sr.map(g => state.inv[g.key] | 0), ssr: GL.ssr.map(g => state.inv[g.key] | 0), bq120: state.inv.bq120 | 0, bq240: state.inv.bq240 | 0, box: state.inv.box | 0, key: 0 }; // key 0 = 합성 안 함(기동석 입력 제거)
-  return { students, inv, srBase: minLv() === 3 ? 40 : 20 };
+  return { students, inv, srBase: minLv() === 3 ? 40 : 20, best: isBest() };
 }
 let worker = null;
 function run() {
