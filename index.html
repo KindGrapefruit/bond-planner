@@ -364,35 +364,9 @@ header::before{content:"";position:absolute;inset:0;background:var(--tri-hd,none
     학생 데이터는 <a href="https://schaledb.com/">SchaleDB</a>의 게임 데이터를 참고합니다.</b>
     학생 2~3명 규모에서는 완전탐색 결과와 일치, 인원이 많으면 최적에 매우 가까운 근사해를 제공합니다.
     <div id="dataSrc" class="small"></div><!-- 12/20 B안: 지금 쓰는 학생 데이터(SchaleDB 받은 날 / 내장본) -->
-    <div class="small" id="tallyNote" hidden>방문 수와 기능 사용 횟수만 익명으로 셉니다(GoatCounter). 입력한 내용은 보내지 않습니다.</div>
   </div>
 </footer>
 
-<script>
-// 12/23(사용자 요청): 방문 수·기능 사용 횟수 세기(GoatCounter, 통계는 사용자만 볼 수 있음). 공개 주소에서만 동작 — 테스트 서버·아티팩트·file://에서는 아무것도 보내지 않음
-//   보내는 것: 정해 둔 이름(TALLY), 화면 크기, 유입 경로. 학생·선물 수량은 보내지 않음. 이름을 바꾸면 통계가 끊기므로 그대로 둘 것
-//   스크립트는 내용이 고정된 v5 + integrity(바뀌면 브라우저가 실행을 거부). 막혀도(광고 차단 등) 플래너는 그대로 동작
-//   내 방문 빼기: 주소 뒤에 #toggle-goatcounter 를 붙여 한 번 열기(브라우저마다)
-const TALLY = { calc: '계산 완료', 'scan-open': '스캔 1 스캐너 열기', 'scan-mode': '스캔 2 화면 공유 성공', 'scan-nolist': '스캔 - 아이템 화면이 안 보임', 'scan-helper': '스캔 - 보조 프로그램 받기 안내', 'scan-run': '스캔 - 보조 프로그램 저장함', 'scan-scan': '스캔 3 자동 스캔 시작', 'scan-manual': '스캔 3 수동 스캔 시작', 'scan-stop': '스캔 - 중단', 'scan-review': '스캔 - 확인 필요', 'scan-none': '스캔 - 읽은 선물 없음', 'scan-fail': '스캔 - 전송 실패', 'scan-done': '스캔 4 완료' };
-window.goatcounter = { no_onload: true, no_events: true };
-const tallyOn = location.hostname === 'kindgrapefruit.github.io', tallyWait = [], tallySeen = new Set();
-function tally(name) {   // 스캔 단계는 같은 스캔에서 되풀이돼도 한 번만(scanOpen이 비움)
-  if (!tallyOn || name !== '' && !Object.hasOwn(TALLY, name) || name.startsWith('scan-') && tallySeen.has(name)) return;
-  tallySeen.add(name);
-  const v = name ? { path: name, title: TALLY[name], event: true, referrer: '' } : { path: '/bond-planner/', title: 'Blue Archive 선물 플래너' };
-  if (window.goatcounter.count) try { window.goatcounter.count(v); } catch (e) {} else tallyWait.push(v);
-}
-if (tallyOn) {
-  document.getElementById('tallyNote').hidden = false;
-  const s = document.createElement('script');
-  s.async = true; s.src = 'https://gc.zgo.at/count.v5.js'; s.crossOrigin = 'anonymous';
-  s.integrity = 'sha384-atnOLvQb9t+jTSipvd75X2yginT4PjVbqDdlJAmxMm+wYElFmeR6EmLP5bYeoRVQ';
-  s.dataset.goatcounter = 'https://hase.goatcounter.com/count';
-  s.onload = () => { for (const v of tallyWait.splice(0)) try { window.goatcounter.count(v); } catch (e) {} };
-  document.head.append(s);
-  tally('');
-}
-</script>
 <script src="data.js"></script>
 <script src="live.js"></script><!-- 12/20 B안: SchaleDB에서 받아 둔 계산본이 있으면 data.js 대신 씀 -->
 <script src="solver.js"></script>
@@ -770,7 +744,7 @@ function run() {
   $('run').disabled = true; $('status').textContent = '계산 중…';
   // 12/20: 결과는 전환 이펙트가 화면을 덮은 사이에 그리고 바로 이동(덮지 못하면 예전처럼 부드럽게 스크롤)
   // 12/23(사용자 요청): 계산이 끝나면 효과음(스캔 시작과 같은 소리). 전환 이펙트와 동시에 재생, 소리가 막혀도 결과는 그대로 표시
-  const done = res => { tally('calc'); new Audio(SE_START).play().catch(() => {}); $('run').disabled = false; $('status').textContent = ''; state.result = Object.assign({ res }, snap); triTransition(covered => { render(); $('out').scrollIntoView({ behavior: covered ? 'instant' : 'smooth', block: 'start' }); }); };
+  const done = res => { new Audio(SE_START).play().catch(() => {}); $('run').disabled = false; $('status').textContent = ''; state.result = Object.assign({ res }, snap); triTransition(covered => { render(); $('out').scrollIntoView({ behavior: covered ? 'instant' : 'smooth', block: 'start' }); }); };
   try {
     if (worker) worker.terminate();
     worker = new Worker('worker.js');
@@ -1245,7 +1219,7 @@ function doneShow(r) {
 }
 // 12/23: 스캐너가 보낸 것인지. 웹에서는 같은 사이트의 창만, file://은 출처가 "null"이라 내가 연 창만. 보낸 창이 없는 메시지는 거부(scanWin도 null이면 통과되던 빈틈)
 const fromScanner = e => !!e.source && (location.protocol === 'file:' ? e.source === scanWin : e.origin === location.origin);
-addEventListener('message', e => { if (e.data && e.data.type === 'ba-gift-scan-step' && fromScanner(e) && e.source === scanWin) { tally('scan-' + e.data.step); guideSay(e.data.step); } });
+addEventListener('message', e => { if (e.data && e.data.type === 'ba-gift-scan-step' && fromScanner(e) && e.source === scanWin) guideSay(e.data.step); });
 function scanIntro() { $('scanDlg').close(); sceneShow('start', byTone('선생님, 선물 스캔을 시작할게요! 제가 차근차근 안내해 드릴게요.', '선물 스캔을 시작합니다. 선생님, 안내에 따라 주십시오.'), scanOpen); }
 function scanGuide() {
   scenePreload('start');
@@ -1261,7 +1235,6 @@ function scanOpen() {
   const at = scanPlace(); scanSide = at.side;
   scanWin = window.open(SCAN_URL + '&tone=' + sceneTone() + (/[?&]first\b/.test(location.search) ? '&first=1' : ''), 'baGiftScan', `popup,width=${SCAN_W},height=${SCAN_H},left=${at.left},top=${at.top}`);
   if (!scanWin) { scanDlg('선물 스캔', '<p>브라우저가 스캐너 창을 막았습니다. 주소창 오른쪽의 팝업 차단 표시에서 허용한 뒤 다시 눌러 주세요.</p>', [['닫기'], ['다시 열기', scanOpen, true]]); return; }
-  tallySeen.clear(); tally('scan-open');
   $('scanDlg').close();
   guideShow(); // 12/23: 「선물 스캔 중」 창 대신 캐릭터가 단계별로 안내
   scanStop();
