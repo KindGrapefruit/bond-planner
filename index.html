@@ -966,10 +966,15 @@ function scanAutoClose() {
     <g fill="none" stroke="#fff" stroke-width="4" transform="rotate(-90 16 16)"><circle cx="16" cy="16" r="${R}" opacity=".35"/><circle class="run" cx="16" cy="16" r="${R}" stroke-dasharray="${C}"/></g></svg>`);
   const a = scanTimer = d.querySelector('.run').animate([{ strokeDashoffset: 0 }, { strokeDashoffset: C }], { duration: SCAN_CLOSE * 1000, fill: 'forwards' });
   a.onfinish = () => { if (scanTimer === a) d.close(); };
-  let on = document.hasFocus();
-  if (!on) { a.pause(); addEventListener('focus', () => { on = true; if (scanTimer === a) a.play(); }, { once: true }); }
+  // 12/23: 포커스만 기다리면, 스캐너 창이 닫힌 뒤 플래너가 보여도 선택된 창이 아닐 때 링이 0초에서 멈춰 있음 → 스캐너 창이 닫혔고 플래너가 보이거나, 플래너 위에서 마우스를 움직여도 시작
+  let on = false, wait = 0;
+  const ready = () => document.hasFocus() || document.visibilityState === 'visible' && (!scanWin || scanWin.closed);
+  const go = () => { on = true; clearInterval(wait); if (scanTimer === a) a.play(); };
+  if (ready()) on = true;
+  else { a.pause(); wait = setInterval(() => { if (scanTimer !== a) clearInterval(wait); else if (ready()) go(); }, 200); }
   d.onpointermove = e => {
-    if (scanTimer !== a || !on || !(e.movementX || e.movementY)) return;
+    if (scanTimer !== a || !(e.movementX || e.movementY)) return;
+    if (!on) go();
     if (e.target.closest('.pan,.menu')) a.pause(); else if (a.playState === 'paused') a.play();
   };
   d.onpointerleave = () => { if (scanTimer === a && on && a.playState === 'paused') a.play(); };
@@ -993,7 +998,7 @@ function scanDlg(title, body, acts) { // acts: [글자, 누르면 할 일(없으
 // 표정: start = 기본, process1 = 오동작·확인 필요, process2 = 진행 중, comp = 완료(사용자 결정)
 // 누르면(또는 Enter·Space) 대사가 끝까지 나오고, 한 번 더 누르면 다음. Esc = 취소.
 const SCENE_WHO = { arona: ['아로나', '-51.6%', '825/1200', '63% 8.3%'], plana: ['프라나', '-53.7%', '939/1200', '61.7% 9.9%'] }; // 이름, 몸 중심이 화면 가운데 오게 하는 이동량(그림 폭 기준), 그림 비율, 헤일로 중심
-const SCENE_CPS = 30; // 대사가 1초에 나오는 글자 수
+const SCENE_CPS = 45; // 대사가 1초에 나오는 글자 수
 const SE_START = 'sounds/SE_Confirm_01.wav', SE_DONE = 'sounds/SFX_Emoticon_Motion_Exclaim.wav'; // 시작(「다음」), 스캔 완료
 // 하나를 되감아 다시 쓰면(currentTime = 0) 서버에 따라 두 번째부터 소리가 안 날 수 있어서 매번 새로 만들어 재생
 const seKeep = [SE_START, SE_DONE].map(src => { const a = new Audio(src); a.preload = 'auto'; return a; }); // 미리 받아 두기
@@ -1073,9 +1078,10 @@ const GUIDE_SAY = {
   nolist: ['process1', '아이템 화면이 보이지 않습니다. 게임에서 아이템 인벤토리를 열어 주세요.'],
   mode: ['start', '스캔 방법을 골라 주세요. 자동은 보조 프로그램(약 1.3 MB) 다운로드가 필요합니다. 수동은 인벤토리 스크롤을 도와주셔야 합니다.'],
   helper: ['start', '보조 프로그램을 바탕화면에 저장합니다. 스캔 후 삭제하셔도 문제 없습니다.'], // 자동을 처음 고름
+  run: ['start', '다운로드했습니다. 받은 scroll_helper.exe를 실행해 주세요.'], // 방금 받음
   auto: ['process2', '보조 프로그램을 부르고 있습니다. 브라우저에서 Scroll_Helper.exe 「열기」를 눌러 주세요. 다운로드 경로는 바탕화면입니다.'],
   scan: ['process2', '스캔을 진행 중입니다. 마우스를 움직이지 말고 잠시만 기다려 주세요. F10을 누르면 언제든 중단할 수 있습니다.'],
-  manual: ['process2', '필터를 「소모품 + 선물」로 바꾸고, 맨 위부터 끝까지 조금씩 내려 주세요.'],
+  manual: ['process2', '필터를 「소모품 + 선물」로 바꾸고, 맨 위부터 조금씩 멈추면서 내려 주세요. 끝까지 내리셨으면 「스캔 끝내기」를 눌러 주세요.'],
   review: ['process1', '확실하지 않은 부분이 있습니다. 왼쪽 창에서 확인해 주세요.'],
   none: ['process1', '읽은 선물이 없습니다. 아이템 인벤토리가 열려 있는지 확인해 주세요.'],
   fail: ['process1', '결과를 받지 못했습니다. 왼쪽 창에서 다시 보내 주세요.']
@@ -1085,14 +1091,32 @@ let guideTimer = 0;
 // 스캐너 창이 뜰 화면 위치 = 플래너 내용 영역의 왼쪽 위. 세로 탭·사이드바가 있으면 창 크기로는 알 수 없어서, 마지막으로 누른 곳의 화면 좌표와 페이지 좌표 차이로 구함
 const pageZoom = () => Math.min(1, window.outerWidth / window.innerWidth || 1); // 축소해서 볼 때만 보정(1보다 크면 확대인지 사이드바인지 구분할 수 없음)
 let pageAt = null;
-addEventListener('pointerdown', e => { if (e.isTrusted) pageAt = [e.screenX - e.clientX * pageZoom(), e.screenY - e.clientY * pageZoom()]; }, true);
-const scanLeft = () => Math.round((pageAt ? pageAt[0] : window.screenX) + SCAN_GAP);
-const scanTop = () => Math.round((pageAt ? pageAt[1] : window.screenY + Math.max(0, window.outerHeight - window.innerHeight)) + SCAN_GAP);
-function guideLayout() { // --gl: 스캐너 창 오른쪽 끝(창 테두리 16px 포함). 플래너 창이 좁아 자리가 없으면 0(전체 폭)
-  const gl = (SCAN_W + 16 + SCAN_GAP * 2) / pageZoom();
-  $('scene').style.setProperty('--gl', (window.innerWidth - gl >= 360 ? Math.round(gl) : 0) + 'px');
+addEventListener('pointerdown', e => { if (e.isTrusted) pageAt = [e.screenX - e.clientX * pageZoom() - window.screenX, e.screenY - e.clientY * pageZoom() - window.screenY]; }, true); // 창 기준(창을 옮기거나 최대화해도 맞게)
+const scanLeft = () => Math.round(window.screenX + (pageAt ? pageAt[0] : 0) + SCAN_GAP);
+const scanTop = () => Math.round(window.screenY + (pageAt ? pageAt[1] : Math.max(0, window.outerHeight - window.innerHeight)) + SCAN_GAP);
+// 12/23 플래너 창이 작으면 스캐너 창이 안내를 가림(웹은 브라우저 창 크기를 바꿀 수 없음) → 플래너 바깥 빈자리에 엶.
+// in = 플래너 안 왼쪽 위(원래 방식), right·left = 플래너 바깥, overR·overL = 양쪽 다 자리가 없음(더 넓은 쪽 화면 끝에 붙임)
+let scanSide = 'in';
+function scanPlace() {
+  if (window.innerWidth - (SCAN_W + 16 + SCAN_GAP * 2) / pageZoom() >= 360) return { side: 'in', left: scanLeft(), top: scanTop() };
+  const w = SCAN_W + 16, l = screen.availLeft || 0, r = l + screen.availWidth, x = window.screenX, x2 = x + window.outerWidth;
+  const t = screen.availTop || 0, top = Math.max(t, Math.min(window.screenY, t + screen.availHeight - SCAN_H - 40));
+  if (x2 + w <= r) return { side: 'right', left: x2, top };
+  if (x - w >= l) return { side: 'left', left: x - w, top };
+  return r - x2 >= x - l ? { side: 'overR', left: r - w, top } : { side: 'overL', left: l, top };
 }
-addEventListener('resize', guideLayout);
+function scanRoom(next) { // 겹칠 수밖에 없으면 먼저 창을 넓혀 달라고 안내
+  if (!scanPlace().side.startsWith('over')) return next();
+  scanDlg('플래너 창이 작습니다', '<p>스캐너 창과 겹쳐 안내가 가려질 수 있습니다. 플래너 창을 <b>최대화</b>한 뒤 「계속」을 눌러 주세요.</p>', [['취소'], ['계속', next, true]]);
+}
+function guideLayout() { // --gl: 스캐너 창 오른쪽 끝(창 테두리 16px 포함). 플래너 창이 좁아 자리가 없으면 0(전체 폭)
+  $('scene').style.setProperty('--gl', (scanPlace().side === 'in' ? Math.round((SCAN_W + 16 + SCAN_GAP * 2) / pageZoom()) : 0) + 'px');
+}
+addEventListener('resize', () => { // 스캔 중 창 크기를 바꾸면 스캐너 창도 맞는 자리로(file://로 열면 다른 창을 옮길 수 없어 그대로 둠)
+  const p = scanPlace();
+  if (scanWin && !scanWin.closed && $('scene').classList.contains('guide') && p.side !== scanSide) try { scanWin.moveTo(p.left, p.top); scanSide = p.side; } catch (e) {}
+  guideLayout();
+});
 function guideShow() {
   const d = sceneReset('guide'), [name] = SCENE_WHO[sceneTone()];
   scenePreload('process1', 'process2', 'comp');
@@ -1106,18 +1130,25 @@ function guideShow() {
   if (!d.open) d.showModal();
   d.focus(); sceneFloat();
   ch.animate([{ left: '50%' }, { left: getComputedStyle(ch).left }], { duration: 450, easing: 'cubic-bezier(.2,.7,.2,1)' }); // 가운데(시작 대사) → 오른쪽
-  guideSay('share');
+  clearTimeout(lookTimer); guideHold = false; guideSay('share');
 }
-function guideSay(step) {
+// 12/23 look(게임 확인)은 금방 끝나 읽을 틈이 없음 → LOOK_WAIT 안에 다음 단계가 오면 대사를 건너뛰고, 나왔으면 다 나온 뒤 LOOK_READ만큼 더 보여 준 다음 넘어감(대사만 늦춤, 스캔은 기다리지 않음)
+const LOOK_WAIT = 700, LOOK_READ = 1000; // ms
+let guideHold = false, guideNext = '', lookTimer = 0;
+function guideSay(step, now) { // now = 기다리지 않고 바로 표시(look 전용)
   const d = $('scene'), say = GUIDE_SAY[step];
+  if (guideHold && say && d.open && d.classList.contains('guide')) { guideNext = step === 'look' ? '' : step; return; }
+  clearTimeout(lookTimer);
+  if (step === 'look' && !now) { lookTimer = setTimeout(() => guideSay('look', true), LOOK_WAIT); return; }
   if (!say || !d.open || !d.classList.contains('guide') || d.dataset.step === step && d.querySelector('.tx').textContent) return;
   d.dataset.step = step;
-  const [face, text] = say, ch = d.querySelector('.ch'), bd = ch.querySelector('.bd'), src = sceneSrc(face);
+  const [face, line] = say, text = ['right', 'overR'].includes(scanSide) ? line.replace('왼쪽 창', '오른쪽 창') : line, ch = d.querySelector('.ch'), bd = ch.querySelector('.bd'), src = sceneSrc(face);
   if (bd.getAttribute('src') !== src) { // 표정이 바뀔 때 살짝 튐
     bd.src = src; ch.querySelector('.hl').src = sceneSrc(face, 1);
     ch.animate([{ translate: '0 0' }, { translate: '0 -1.4vh', offset: .4 }, { translate: '0 0' }], { duration: 300, easing: 'ease-out' });
   }
-  sceneType(text);
+  guideHold = step === 'look'; guideNext = '';
+  sceneType(text, () => { if (guideHold) lookTimer = setTimeout(() => { guideHold = false; if (guideNext) guideSay(guideNext); }, LOOK_READ); });
 }
 function sceneType(text, done) { // 대사를 한 글자씩. 돌려주는 함수를 부르면 바로 끝까지 보임
   const tx = $('scene').querySelector('.tx'), chars = [...text], t0 = performance.now();
@@ -1167,7 +1198,8 @@ function scanGuide() {
   $('scanDlg').lastElementChild.prepend(l);
 }
 function scanOpen() {
-  scanWin = window.open(SCAN_URL + '&tone=' + sceneTone(), 'baGiftScan', `popup,width=${SCAN_W},height=${SCAN_H},left=${scanLeft()},top=${scanTop()}`);
+  const at = scanPlace(); scanSide = at.side;
+  scanWin = window.open(SCAN_URL + '&tone=' + sceneTone() + (/[?&]first\b/.test(location.search) ? '&first=1' : ''), 'baGiftScan', `popup,width=${SCAN_W},height=${SCAN_H},left=${at.left},top=${at.top}`);
   if (!scanWin) { scanDlg('선물 스캔', '<p>브라우저가 스캐너 창을 막았습니다. 주소창 오른쪽의 팝업 차단 표시에서 허용한 뒤 다시 눌러 주세요.</p>', [['닫기'], ['다시 열기', scanOpen, true]]); return; }
   $('scanDlg').close();
   guideShow(); // 12/23: 「선물 스캔 중」 창 대신 캐릭터가 단계별로 안내
@@ -1216,8 +1248,8 @@ addEventListener('message', e => {
   scanApply(d);
   e.source.postMessage({ type: 'ba-gift-scan-ok' }, '*');
 });
-$('scan').addEventListener('click', () => scanSkip() ? scanOpen() : scanGuide());
-$('scanHelp').addEventListener('click', scanGuide);
+$('scan').addEventListener('click', () => scanRoom(scanSkip() ? scanOpen : scanGuide));
+$('scanHelp').addEventListener('click', () => scanRoom(scanGuide));
 
 const H = window.claude && window.claude.hot;
 function hot() { }
