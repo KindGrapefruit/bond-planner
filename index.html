@@ -149,6 +149,8 @@ section>h2>.fold,section>h2>.lvsel{align-self:center}
 .lvsel .fold[aria-pressed=true]{background:var(--blue);border-color:var(--blue);color:#fff}
 /* 12/22 세 번째 버튼 = 최고 효율(하트 아이콘 = SchaleDB Cafe_Interaction_Gift_04 → images/face4.png). 두 기존 버튼의 title 툴팁은 사용자 요청으로 삭제하고,
    하트 옆 느낌표(.tipi)에 마우스를 올리거나 누르면 설명 말풍선(data-tip)을 띄움 */
+/* 12/23: 느낌표 → 물음표, 선물 스캔 안내 버튼(.qi)도 같은 모양 */
+.scanbtns .qi{display:grid;place-items:center;width:17px;height:17px;border-radius:50%;background:#f2909a;color:#fff;font:800 12px/1 "Noto Sans KR",sans-serif}
 .lvsel .tipi{position:relative;display:inline-grid;place-items:center;width:17px;height:17px;border-radius:50%;background:#f2909a;color:#fff;font:800 12px/1 "Noto Sans KR",sans-serif;cursor:help}
 .lvsel .tipi::after{content:attr(data-tip);position:absolute;top:calc(100% + 10px);right:-14px;z-index:20;width:max-content;max-width:min(260px,80vw);padding:8px 11px;border-radius:10px;background:light-dark(#0d2340,#e6f0ff);color:light-dark(#fff,#0d2340);font:500 13px/1.5 "Noto Sans KR",sans-serif;text-align:left;white-space:pre-line;box-shadow:0 4px 14px rgba(0,0,0,.18);opacity:0;visibility:hidden;transition:opacity .12s;pointer-events:none}
 .lvsel .tipi:hover::after{opacity:1;visibility:visible}
@@ -264,6 +266,21 @@ header::before{content:"";position:absolute;inset:0;background:var(--tri-hd,none
 .skins .tone-heart{position:relative;width:52px;height:44px;margin-left:14px;min-height:0;padding:0;border:0;border-radius:50%;background:none;overflow:visible;cursor:pointer}
 .skins .tone-heart img{position:absolute;left:-44px;top:-48px;width:140px;height:140px;object-fit:contain;pointer-events:none;filter:drop-shadow(0 0 4px rgba(255,255,255,.85))}
 .skins .tone-heart:hover img{filter:brightness(1.12) drop-shadow(0 0 6px rgba(255,255,255,.95))}
+/* 12/23 선물 스캔(인벤토리 스캐너 연결): 버튼 + 안내·결과 창 */
+.scanbtns{display:inline-flex}
+.scanbtns button:first-child{border-radius:8px 0 0 8px}
+.scanbtns button+button{border-radius:0 8px 8px 0;margin-left:-1.5px;padding:8px 12px;color:var(--soft)}
+#scanDlg{width:min(460px,calc(100vw - 32px));max-height:calc(100vh - 48px);padding:22px 24px;border:1.5px solid var(--line);border-radius:14px;background:var(--card);color:var(--ink);line-height:1.6}
+#scanDlg::backdrop{background:rgba(13,35,64,.45)}
+#scanDlg h3{margin:0 0 8px;font-size:20px}
+#scanDlg p{margin:0 0 10px}
+#scanDlg ul{margin:0 0 10px;padding-left:20px;font-size:14px;max-height:180px;overflow:auto}
+#scanDlg .small{font-size:13px;color:var(--soft)}
+#scanDlg .ask{padding:10px 12px;border:1.5px solid var(--line);border-radius:10px;margin-bottom:10px}
+#scanDlg .act{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;align-items:center;margin-top:14px}
+#scanDlg .act label{margin-right:auto;font-size:14px;display:flex;gap:6px;align-items:center}
+#scanDlg .ring3{width:32px;height:32px;margin-right:auto} /* 결과 창 자동 닫기 3초 링 */
+#scanDlg input[type=checkbox]{min-height:auto;width:18px;height:18px}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
 </head>
@@ -288,10 +305,11 @@ header::before{content:"";position:absolute;inset:0;background:var(--tri-hd,none
 
     <section>
       <h2>보유 선물 <button id="fold" class="fold" type="button" aria-pressed="false">요약</button>
-        <span class="lvsel" role="group" aria-label="선물을 줄 기준"><button class="fold" type="button" data-lv="3" aria-label="선호 3단계 이상"><img src="images/face3.png" alt=""> 이상</button><button class="fold" type="button" data-lv="2" aria-label="선호 2단계 이상"><img src="images/face2.png" alt=""> 이상</button><button class="fold" type="button" data-lv="4" aria-label="최고 효율만: 선물마다 목록에서 가장 많이 오르는 학생에게만 줌(찡긋 이상), 남은 선물은 남김"><img src="images/face4.png" alt=""> 최고 효율 <span class="tipi" aria-hidden="true" data-tip="선물마다 목록에서 가장 많이 오르는 학생에게만 줍니다(찡긋 이상). 남은 선물은 다음을 위해 남깁니다.&#10;예: +240 학생이 있으면 +180 학생에게는 주지 않습니다.">!</span></button></span></h2>
+        <span class="lvsel" role="group" aria-label="선물을 줄 기준"><button class="fold" type="button" data-lv="3" aria-label="선호 3단계 이상"><img src="images/face3.png" alt=""> 이상</button><button class="fold" type="button" data-lv="2" aria-label="선호 2단계 이상"><img src="images/face2.png" alt=""> 이상</button><button class="fold" type="button" data-lv="4" aria-label="최고 효율만: 선물마다 목록에서 가장 많이 오르는 학생에게만 줌(찡긋 이상), 남은 선물은 남김"><img src="images/face4.png" alt=""> 최고 효율 <span class="tipi" aria-hidden="true" data-tip="선물마다 목록에서 가장 많이 오르는 학생에게만 줍니다(찡긋 이상). 남은 선물은 다음을 위해 남깁니다.&#10;예: +240 학생이 있으면 +180 학생에게는 주지 않습니다.">?</span></button></span></h2>
       <div class="row filter" role="group" aria-label="선물 보기">
         <button data-f="all" aria-pressed="true">전체</button>
         <button data-f="have" aria-pressed="false">보유 중</button>
+        <span class="scanbtns" id="scanBtns" hidden><button id="scan" type="button">선물 스캔</button><button id="scanHelp" type="button" aria-label="선물 스캔 안내 보기" title="선물 스캔 안내"><span class="qi" aria-hidden="true">?</span></button></span>
         <button id="clear" class="ringbtn" type="button"><span class="lbl">수량 모두 지우기</span><svg class="ring" viewBox="0 0 20 20" aria-hidden="true"><circle class="trk" cx="10" cy="10" r="8"/><circle class="arc" cx="10" cy="10" r="8"/></svg></button>
       </div>
       <div id="giftArea"></div>
@@ -311,6 +329,8 @@ header::before{content:"";position:absolute;inset:0;background:var(--tri-hd,none
     <button id="reset" class="ringbtn reset" type="button" title="이 브라우저에 저장된 입력값을 모두 지웁니다"><span class="lbl">저장값 지우기</span><svg class="ring" viewBox="0 0 20 20" aria-hidden="true"><circle class="trk" cx="10" cy="10" r="8"/><circle class="arc" cx="10" cy="10" r="8"/></svg></button>
   </div>
 </div>
+
+<dialog id="scanDlg" aria-labelledby="scanTitle"></dialog><!-- 12/23 선물 스캔 안내·결과 -->
 
 <footer>
   <div class="wrap">
@@ -895,6 +915,111 @@ addEventListener('claude:export', e => {
   R.res.students.forEach((r, i) => r.gifts.forEach(g => rows.push({ 학생: R.stus[i].n, 선물: giftName(g, byName.get(R.stus[i].n)), 개수: String(g.n), 'XP(개당)': String(g.xp), 랭크: `${r.from}→${r.to}` })));
   e.detail.setRows('#result', rows);
 });
+
+// ---------- 선물 스캔 (12/23) ----------
+// 흐름: 「선물 스캔」 → 안내(인벤토리 열기) → 스캐너 창(../inventory_scanner, ?planner=1)에서 화면 공유·자동/수동 스캔 → 결과를 postMessage로 받아 보유 수량에 반영.
+// 화면 공유는 "그 창에서 직접 누른 클릭"이 있어야 열리므로(브라우저 보안) 공유 버튼은 스캐너 창 안에 있다.
+const SCAN_URL = '../inventory_scanner/index.html?planner=1'; // 배포할 때 스캐너를 올린 주소로 바꿀 것(아직 GitHub에 안 올림)
+const SCAN_SKIP = 'bondPlanner.scanSkip'; // '1' = 버튼을 누르면 안내 없이 바로 스캐너 창(안내는 ? 버튼으로)
+const SCAN_ITEMS = new Map([...GL.sr, ...GL.ssr, ...EXTRA].map(g => [g.key, g.name]));
+let scanWin = null, scanPoll = 0;
+// PC 브라우저에서만 보임(모바일은 화면 공유 불가, 아티팩트는 스캐너 창을 못 엶)
+$('scanBtns').hidden = !!window.claude || !(navigator.mediaDevices && navigator.mediaDevices.getDisplayMedia);
+function scanSkip(v) { try { if (v === undefined) return localStorage.getItem(SCAN_SKIP) === '1'; localStorage.setItem(SCAN_SKIP, v ? '1' : '0'); } catch (e) {} return false; }
+let scanTimer = null; // 결과 창 자동 닫기(3초 링)
+const PAGE_TITLE = document.title;
+function scanTimerOff() { if (scanTimer) scanTimer.cancel(); scanTimer = null; document.title = PAGE_TITLE; }
+$('scanDlg').addEventListener('close', scanTimerOff);
+// 3초 뒤 결과 창 닫기(사용자 요청). 플래너가 앞에 나와 있을 때부터 세고, 결과 창 위에서 마우스를 움직이면 멈췄다가 벗어나면 이어서 셈.
+// CSS 애니메이션은 "애니메이션 효과 끔"에서 멈추므로 스크립트(animate)로 돌림
+function scanAutoClose() {
+  const d = $('scanDlg'), R = 9, C = 2 * Math.PI * R;
+  d.lastElementChild.insertAdjacentHTML('afterbegin', `<svg class="ring3" viewBox="0 0 32 32" role="img" aria-label="3초 뒤 자동으로 닫힙니다"><circle cx="16" cy="16" r="16" fill="#f2909a"/>
+    <g fill="none" stroke="#fff" stroke-width="4" transform="rotate(-90 16 16)"><circle cx="16" cy="16" r="${R}" opacity=".35"/><circle class="run" cx="16" cy="16" r="${R}" stroke-dasharray="${C}"/></g></svg>`);
+  const a = scanTimer = d.querySelector('.run').animate([{ strokeDashoffset: 0 }, { strokeDashoffset: C }], { duration: 3000, fill: 'forwards' });
+  a.onfinish = () => { if (scanTimer === a) d.close(); };
+  let on = document.hasFocus();
+  if (!on) { a.pause(); addEventListener('focus', () => { on = true; if (scanTimer === a) a.play(); }, { once: true }); }
+  d.onpointermove = e => {
+    if (scanTimer !== a || !on || !(e.movementX || e.movementY)) return;
+    const r = d.getBoundingClientRect(), inside = e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom;
+    if (inside) a.pause(); else if (a.playState === 'paused') a.play();
+  };
+  d.onpointerleave = () => { if (scanTimer === a && on && a.playState === 'paused') a.play(); };
+}
+function scanDlg(title, body, acts) { // acts: [글자, 누르면 할 일(없으면 닫기만), 주 버튼 여부]
+  const d = $('scanDlg');
+  scanTimerOff();
+  d.innerHTML = `<h3 id="scanTitle">${title}</h3>${body}<div class="act"></div>`;
+  for (const [label, fn, main] of acts) {
+    const b = document.createElement('button'); b.type = 'button'; b.textContent = label; if (main) b.className = 'go';
+    b.onclick = fn || (() => d.close());
+    d.lastElementChild.append(b);
+  }
+  if (!d.open) d.showModal();
+  const m = d.querySelector('.go'); if (m) m.focus();
+}
+function scanGuide() {
+  scanDlg('선물 스캔', `<p>게임에서 <b>아이템 인벤토리</b>를 열어 주세요.</p>
+    <p class="small">열어 둔 채로 「다음」을 누르면 스캐너 창이 뜹니다. 거기서 게임 창을 공유하면 선물 수량을 읽어 여기에 채워 넣습니다.</p>`,
+    [['취소'], ['다음', scanOpen, true]]);
+  const l = document.createElement('label');
+  l.innerHTML = `<input type="checkbox"${scanSkip() ? ' checked' : ''}> 다음부터 바로 스캔`;
+  l.firstChild.onchange = e => scanSkip(e.target.checked);
+  $('scanDlg').lastElementChild.prepend(l);
+}
+function scanOpen() {
+  scanWin = window.open(SCAN_URL, 'baGiftScan', 'popup,width=760,height=820');
+  if (!scanWin) { scanDlg('선물 스캔', '<p>브라우저가 스캐너 창을 막았습니다. 주소창 오른쪽의 팝업 차단 표시에서 허용한 뒤 다시 눌러 주세요.</p>', [['닫기'], ['다시 열기', scanOpen, true]]); return; }
+  scanDlg('선물 스캔 중', '<p>스캐너 창의 안내를 따라 주세요. 스캔이 끝나면 수량이 자동으로 반영됩니다.</p>',
+    [['스캔 취소', () => { scanStop(); if (scanWin) scanWin.close(); $('scanDlg').close(); }], ['스캐너 창 보기', () => scanWin && scanWin.focus(), true]]);
+  scanStop();
+  scanPoll = setInterval(() => { // 결과를 보내기 전에 스캐너 창이 닫히면 취소로 봄
+    if (!scanWin.closed) return;
+    scanStop();
+    scanDlg('선물 스캔', '<p>스캐너 창이 닫혀 스캔을 마치지 못했습니다. 보유 수량은 그대로입니다.</p>', [['닫기'], ['다시 스캔', scanOpen, true]]);
+  }, 700);
+}
+function scanStop() { clearInterval(scanPoll); scanPoll = 0; }
+function scanApply(d) {
+  const before = Object.assign({}, state.inv), diff = [];
+  let kinds = 0;
+  const put = () => { renderGifts(); save(); hot(); };
+  for (const [k, name] of SCAN_ITEMS) {
+    const n = d.gifts[k]; if (!Number.isInteger(n) || n < 0) continue;
+    if (k !== 'box') kinds++;
+    const old = state.inv[k] || 0;
+    if (old !== n) diff.push(`${esc(name)} ${old} → ${n}`);
+    if (n) state.inv[k] = n; else delete state.inv[k];
+  }
+  put();
+  // 스캔에 안 나온 선물: 다 써서 목록에 없는 것인지, 스캔이 중간에 끊긴 것인지 구분할 수 없어 함부로 0으로 바꾸지 않고 물어봄
+  const gone = [...SCAN_ITEMS].filter(([k]) => !(k in d.gifts)), had = gone.filter(([k]) => before[k] > 0);
+  const extra = (Array.isArray(d.skipped) ? d.skipped : []).map(s => `${esc(s.name)} ×${esc(s.count == null ? '?' : s.count)}`);
+  scanDlg('선물 스캔 완료',
+    `<p>선물 <b>${kinds}종</b>${Number.isInteger(d.gifts.box) ? `과 선물 선택 상자 ${d.gifts.box}개` : ''}의 수량을 반영했습니다. ${diff.length ? `바뀐 것 ${diff.length}종:` : '바뀐 수량은 없습니다.'}</p>` +
+    (diff.length ? `<ul>${diff.map(t => `<li>${t}</li>`).join('')}</ul>` : '') +
+    (had.length ? `<div class="ask"><p>수량이 있었는데 스캔에 안 보인 선물이 ${had.length}종 있습니다. 다 쓴 선물이면 0으로 바꿔 주세요.</p>
+      <ul>${had.map(([k, n]) => `<li>${esc(n)} ${before[k]}</li>`).join('')}</ul><button type="button" id="scanZero">0으로 바꾸기</button></div>`
+      : gone.length ? `<p class="small">스캔에 안 보인 선물: ${gone.map(([, n]) => esc(n)).join(', ')}</p>` : '') +
+    (extra.length ? `<p class="small">플래너에 칸이 없어 뺀 것: ${extra.join(', ')}</p>` : ''),
+    [['되돌리기', () => { state.inv = before; put(); $('scanDlg').close(); }], ['닫기', null, true]]);
+  document.title = '스캔 완료 · ' + PAGE_TITLE; // 보조 스크립트(FindDone)가 이 제목을 보고 플래너를 앞으로 가져옴
+  if (!had.length) scanAutoClose(); // 0으로 바꿀지 묻는 경우는 답할 때까지 열어 둠
+  const z = $('scanZero');
+  if (z) z.onclick = () => { for (const [k] of had) delete state.inv[k]; put(); z.parentElement.innerHTML = `<p>${had.length}종을 0으로 바꿨습니다.</p>`; };
+}
+addEventListener('message', e => {
+  const d = e.data;
+  if (!d || d.type !== 'ba-gift-scan' || !d.gifts || typeof d.gifts !== 'object') return;
+  // 내가 연 스캐너 창, 또는 (스캔 중 플래너를 새로고침한 경우) 같은 사이트의 창에서 온 것만 받음
+  if (e.source !== scanWin && e.origin !== location.origin) return;
+  scanStop();
+  scanApply(d);
+  e.source.postMessage({ type: 'ba-gift-scan-ok' }, '*');
+});
+$('scan').addEventListener('click', () => scanSkip() ? scanOpen() : scanGuide());
+$('scanHelp').addEventListener('click', scanGuide);
 
 const H = window.claude && window.claude.hot;
 function hot() { }
