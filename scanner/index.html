@@ -1,0 +1,922 @@
+<!DOCTYPE html>
+<!-- ◇ inventory_scanner/index.html : BlueArchive 인벤토리 스캐너 -->
+<!-- v0.1: 1단계 = 캡처 수집. 게임 창 공유(getDisplayMedia) → 화면이 멈추면 자동 캡처 / 📷 수동 캡처 / 이미지 업로드·붙여넣기.
+     모은 캡처는 PNG로 저장해 그리드 검출·아이콘 매칭 조정용 샘플로 씀. 분석 엔진은 다음 단계. -->
+<!-- v0.2: 캡처마다 scan.js로 분석(리스트 칸·등급·수량) → 전체를 겹치는 행으로 합쳐 결과 표 + JSON 내보내기.
+     file:// 로 열어도 동작(캡처 캔버스는 같은 출처). dev\ 는 개발·검증용. -->
+<!-- v0.3: 아이콘으로 선물 판정(icons.js) → 칸 아래 이름, "선물만 보기", JSON에 key·id·name과 gifts{BondPlanner 키: 수량}. -->
+<!-- v0.4: 첫 실사용 캡처 반영(scan.js: 행 위치 맞춤·합치기 선물 판정 개선). -->
+<!-- v0.5: "보조 스크립트 사용" 체크박스(선택, 안내 전환만 — 웹과 스크립트는 통신하지 않음). 체크하면 scroll_helper.ahk 사용법·다운로드
+     링크가 보이고 공유 시작 안내가 "F10"으로 바뀜. 체크 상태는 localStorage에 저장. 사용자 결정(12-23): A안 = 안내 전환. -->
+<!-- v0.6: 선물 플래너 연결(12-23). 플래너의 「선물 스캔」이 이 페이지를 ?planner=1로 열면 단계 안내(#wiz)만 보임:
+     게임 창 공유 → 자동/수동 고르기 → 스캔 → 플래너로 결과 보내기(postMessage) → 창 닫기. ?planner 없이 열면 예전 그대로.
+     자동 = 보조 스크립트 v0.26(관리자 권한은 게임이 관리자 권한일 때만 요청). 웹은 exe를 직접 못 켜므로 exe가 첫 실행 때 등록한 주소(ba-gift-scan://)로 부름. -->
+<!-- v0.11: 결과·단계를 같은 사이트의 플래너에만 보냄(POST_TO, 다른 사이트가 이 페이지를 열어도 수량을 못 받게). 보조 프로그램 SHA-256과 완전히 지우는 방법 안내(HELPER_INFO). -->
+<!-- v0.12: 자동 스캔이 중간에 멈췄을 때(F10·Ctrl+F10·공유 중지) 7초 뒤 "스캔 완료"로 플래너에 보내던 문제 — 마지막 화면의 스크롤 막대가 맨 아래가 아니면 중단으로 보고 확인 화면(cutShort). -->
+<!-- v0.13: 자동 스캔 중 이 창이 선택되면 바로 중단으로 처리(게임이 앞에 없으면 보조 프로그램은 멈춤. v0.26은 F10·Ctrl+F10 때 이 창을 앞으로 가져옴). 중단해도 공유는 유지해 「다시 스캔」 한 번으로 다시 시작.
+     읽은 화면이 3장보다 적을 때 중단하면 계속 "진행 중"이던 것도 20초 뒤 중단으로(HALT_MS). -->
+<!-- v0.7: 화면 확인을 0.5초(게임 뒤에 가려지면 Chrome이 1초로 늦춤) → 0.2초 Worker 타이머로. 멈춤 판정도 "직전 표본과 비교 2번" →
+     "처음 멈춘 화면과 비교해 0.6초 동안 그대로"로(짧은 간격에서는 천천히 미끄러지는 화면이 직전과 비슷해 보임). 실제로 잰 시간은 플래너 결과에 표시. -->
+<!-- v0.7.1: 캡처한 화면이 다시 움직이기 직전(또는 공유를 끝낼 때) 마지막 모습을 한 번 더 읽어 더 온전한 쪽을 씀 — 0.6초 만에 찍으면 아이콘·수량이 늦게 뜬 화면이 찍히고 다시 찍지 않아
+     선물이 말없이 빠지거나 앞뒤가 안 이어짐(사용자 시험: 첫 스캔만 "이어지지 않는 구간" 경고). 경고 때 진단 줄과 「캡처 저장」 버튼. -->
+<!-- v0.7.2: 보조 스크립트 v0.11(대기 1.5초)에 맞춰 공유 자동 해제 12초 → 7초. scan.js v0.5(위치가 어긋난 칸의 "확실" 판정 보완).
+     플래너로 보내는 시험용 줄을 진단 줄(화면별 행 수·묶음 + 시간)로. -->
+<!-- v0.7.4: 시험이 끝나 플래너로 보내던 진단 줄 제거(경고가 나왔을 때 이 창에 나오는 진단 줄과 「캡처 저장」은 유지). -->
+<!-- v0.8: 스크롤 막대가 맨 아래에 닿고 칸이 다 읽혔으면 7초를 기다리지 않고 바로 끝냄(listEnd). 확인이 필요하면 창 제목을 바꿔 보조 스크립트가 이 창을 앞으로 가져오게 함. -->
+<!-- v0.9: 공유 선택창에서 「전체 화면」 탭 숨김. 플래너 연결 때 공유 직후 「아이템」 제목이 보이는지 확인하고, 안 보이면 안내 + 「다른 창 선택」
+     (아이템 인벤토리를 열면 자동으로 넘어감). -->
+<!-- 12-23 디자인: 플래너와 같은 색 테마(Arona·Plana)·삼각형 배경·헤일로, 어두운 화면. 테마는 플래너가 ?tone=으로 넘기고, 없으면 플래너가 저장한 값(같은 사이트일 때). 기능은 그대로. -->
+<!-- v0.10 (12-23): 플래너에서 연 창 위쪽에 테마 캐릭터 + 말풍선(#guide). 게임이 플래너를 가리면 안내를 못 봐서, 단계별 대사를 이 창에서도 말하고(플래너 GUIDE_SAY와 같은 내용, 바꾸면 양쪽 함께) 카드에서는 겹치는 설명을 뺌.
+     공유 창은 이 창 위쪽을 덮으므로 그동안(picker)은 캐릭터를 아래쪽으로 옮김. 그림 images/char/는 플래너(bond_planner/images/char)의 사본. -->
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BlueArchive 인벤토리 스캐너</title>
+<style>
+  /* 색은 플래너(bond_planner)의 테마 값과 같게 */
+  :root { color-scheme:light dark; --blue:#1a8cff; --line:light-dark(#b6e0f2,#2a4f78); --card:light-dark(#fff,#10243d); --ink:light-dark(#0d2340,#e6f0ff); --sub:light-dark(#5a6b82,#9fb3cc); --bad:light-dark(#c0392b,#ff9a8c);
+    --g1:light-dark(#aee6f5,#0b2036); --g2:light-dark(#cde6f6,#122545); --g3:light-dark(#e3e5f3,#181d40); --g4:light-dark(#f1e1ef,#221a3c);
+    --h1:light-dark(#2fc6ef,#0f4a7a); --h2:light-dark(#1a9bff,#0f3d73); --h3:light-dark(#4f8dff,#2c3f86); }
+  :root[data-tone=plana] { --blue:#7b6ff0; --line:light-dark(#cbc4ef,#463d80);
+    --g1:light-dark(#bcbcf0,#14143a); --g2:light-dark(#d3cdf3,#1d1a44); --g3:light-dark(#e6dcf5,#251c46); --g4:light-dark(#f4e4f4,#2a1b40);
+    --h1:light-dark(#8f95f5,#2e2a78); --h2:light-dark(#8a7ee8,#3b2d7a); --h3:light-dark(#c38be3,#5a2f72); }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:"Pretendard","Malgun Gothic",sans-serif; background:var(--tri,none) 0 0/510px auto, linear-gradient(160deg,var(--g1),var(--g2) 35%,var(--g3) 65%,var(--g4)) fixed; min-height:100vh; color:var(--ink); }
+  header { position:sticky; top:0; z-index:2; background:var(--card); border-bottom:1.5px solid var(--line); padding:0 16px 12px; }
+  h1 { position:relative; overflow:hidden; margin:0 -16px 12px; padding:16px 120px 16px 18px; font-size:21px; font-weight:800; line-height:1.3; color:#fff; background:linear-gradient(100deg,var(--h1),var(--h2) 45%,var(--h3)); }
+  h1 small { display:block; font-weight:normal; font-size:13px; opacity:.92; }
+  h1 img { position:absolute; right:-22px; top:50%; width:190px; height:190px; margin-top:-95px; pointer-events:none; filter:drop-shadow(0 0 5px rgba(255,255,255,.6)); }
+  .bar { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+  button, .file { font:inherit; font-size:14px; padding:6px 12px; border:1px solid var(--line); border-radius:8px; background:var(--card); color:inherit; cursor:pointer; }
+  button.primary { background:var(--blue); border-color:var(--blue); color:#fff; }
+  button:disabled { opacity:.45; cursor:default; }
+  label { font-size:14px; }
+  #status { margin-top:8px; font-size:13px; color:var(--sub); min-height:1.2em; }
+  #status.warn { color:var(--bad); }
+  main { padding:16px; display:grid; gap:16px; }
+  #live { display:none; background:var(--card); border:1px solid var(--line); border-radius:8px; padding:10px; }
+  #live.on { display:block; }
+  #vid { max-width:100%; max-height:240px; background:#000; display:block; }
+  #liveInfo { font-size:12px; color:var(--sub); margin-top:6px; font-variant-numeric:tabular-nums; }
+  #list { display:grid; grid-template-columns:repeat(auto-fill, minmax(260px, 1fr)); gap:12px; }
+  .shot { background:var(--card); border:1px solid var(--line); border-radius:8px; overflow:hidden; }
+  .shot img { width:100%; display:block; background:#000; }
+  .shot .meta { display:flex; justify-content:space-between; align-items:center; gap:6px; padding:6px 8px; font-size:12px; color:var(--sub); }
+  .shot .meta a, .shot .meta button { font-size:12px; padding:2px 8px; }
+  .empty { color:var(--sub); font-size:14px; }
+  .shot .badge { display:block; padding:4px 8px; font-size:12px; border-top:1px solid var(--line); }
+  .shot .badge.ok { color:light-dark(#1d7a3a,#7fdc9c); }  .shot .badge.ng { color:var(--bad); }
+  #result { background:var(--card); border:1px solid var(--line); border-radius:8px; padding:12px; }
+  #result h2 { font-size:15px; margin:0 0 8px; }
+  #result .grp { margin:10px 0 16px; }
+  #result .grp h3 { font-size:14px; margin:0 0 6px; }
+  #result .note { font-size:12px; color:var(--sub); margin:2px 0 6px; }
+  #result .note.warn { color:var(--bad); }
+  .items { display:grid; grid-template-columns:repeat(5, 76px); gap:6px; }
+  .item { position:relative; width:76px; border-radius:6px; overflow:hidden; border:2px solid #ccc; background:#eee; }
+  .item canvas { width:72px; display:block; }
+  .item .cnt { display:block; text-align:right; font-size:12px; font-weight:bold; padding:1px 4px; background:var(--card); font-variant-numeric:tabular-nums; }
+  .item.unsure .cnt { color:var(--bad); background:light-dark(#ffe9e6,#4a2020); }
+  .item .nm { display:block; font-size:10px; line-height:1.25; height:2.5em; overflow:hidden; padding:1px 3px 2px; background:var(--card); color:var(--ink); word-break:keep-all; }
+  .item .nm.none { color:var(--sub); text-align:center; }
+  .item.t-N { border-color:#b9c6cc; } .item.t-R { border-color:#6fb2f2; } .item.t-SR { border-color:#e5b743; } .item.t-SSR { border-color:#b77ff0; }
+  .tools { display:flex; gap:8px; flex-wrap:wrap; margin-top:8px; }
+  #helperGuide { margin-top:8px; padding:8px 12px; border:1px solid var(--line); border-radius:6px; background:var(--card); font-size:13px; line-height:1.55; }
+  #helperGuide ol { margin:4px 0 4px 18px; padding:0; }
+  #helperGuide .sub { color:var(--sub); font-size:12px; }
+  kbd { font:inherit; font-size:12px; padding:0 5px; border:1px solid var(--line); border-bottom-width:2px; border-radius:4px; background:var(--card); }
+  /* v0.6 플래너 연결: 단계 안내만 보이고 나머지는 「전체 화면 보기」(wizfull)로 */
+  body.wiz:not(.wizfull) .bar, body.wiz #helperGuide, body.wiz:not(.wizfull) #list, body.wiz:not(.wizfull) #result { display:none; }
+  /* 플래너에서 연 창: 안내를 띄운 카드로. 전체 화면 보기에서는 위의 기본 모양 */
+  body.wiz:not(.wizfull) header { position:static; background:none; border:0; }
+  body.wiz:not(.wizfull) #wiz { margin:18px 0 0; padding:20px 22px; background:var(--card); border:1.5px solid var(--line); border-radius:14px; box-shadow:0 6px 22px rgba(30,60,120,.14); }
+  body.wiz:not(.wizfull) #status:empty { display:none; }
+  body.wiz:not(.wizfull) #status { padding:8px 12px; border-radius:10px; background:var(--card); }
+  body.wiz:not(.wizfull) #wiz h2.full { display:none; }   /* 말풍선이 같은 말을 하므로 캐릭터가 없는 전체 화면 보기에서만 */
+  /* v0.10 캐릭터 + 말풍선: 카드가 캐릭터 아래쪽을 가리는 모양. 플래너에서 연 창에서만 보임 */
+  #guide { display:none; height:236px; }
+  body.wiz:not(.wizfull) #guide { display:block; }
+  body.wiz:not(.wizfull) h1 { display:none; }
+  body.wiz:not(.wizfull) #guide + #wiz { margin-top:0; position:relative; }
+  #guide .in { position:relative; height:236px; overflow:hidden; }
+  #guide .ch { position:absolute; left:146px; top:6px; height:430px; aspect-ratio:var(--ar); transform:translateX(var(--cx)); pointer-events:none; }
+  #guide .ch img { position:absolute; inset:0; width:100%; height:100%; }
+  #guide .say { position:absolute; left:292px; right:4px; top:50%; transform:translateY(-50%); padding:12px 18px 14px; border:1.5px solid var(--line); border-radius:16px; background:var(--card); box-shadow:0 4px 16px rgba(30,60,120,.16); }
+  #guide .say::before { content:""; position:absolute; left:-9px; top:50%; width:15px; height:15px; margin-top:-8px; background:var(--card); border:solid var(--line); border-width:0 0 1.5px 1.5px; transform:rotate(45deg); }
+  #guide .nm { font-size:14px; font-weight:800; color:var(--blue); }
+  #guide .tx { margin:2px 0 0; font-size:17px; font-weight:600; line-height:1.5; word-break:keep-all; }
+  #guide .tx span { color:transparent; }   /* 아직 안 나온 글자. 자리를 미리 차지해서 말풍선 크기가 안 바뀜 */
+  #guide.low .in { position:fixed; left:0; right:0; bottom:0; z-index:5; border-top:1.5px solid var(--line); background:linear-gradient(100deg,var(--g1),var(--g3)); }
+  #guide.low .ch { left:162px; } #guide.low .say { left:308px; right:20px; }
+  @media (max-width:600px) { #guide .ch { left:80px; height:330px; } #guide .say { left:164px; } #guide .tx { font-size:15px; } }
+  #wiz { font-size:15px; line-height:1.6; }
+  #wiz h2 { font-size:19px; margin:0 0 8px; }
+  #wiz p { margin:0 0 8px; }
+  #wiz .sub { color:var(--sub); font-size:13px; }
+  #wiz .act { display:flex; flex-wrap:wrap; gap:8px; margin:10px 0 4px; }
+  #wiz .act button { font-size:15px; padding:9px 16px; }
+  #wiz .pick { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin:10px 0 4px; }
+  #wiz .pick button { text-align:left; padding:12px 14px; line-height:1.5; }
+  #wiz .pick b { display:block; font-size:16px; }
+  #wiz .fix { display:flex; flex-wrap:wrap; gap:8px; margin:8px 0; max-height:320px; overflow:auto; }
+  #wiz .fix label { width:112px; border:1px solid var(--line); border-radius:6px; padding:6px; background:var(--card); font-size:12px; text-align:center; }
+  #wiz .fix canvas { width:72px; display:block; margin:0 auto 2px; }
+  #wiz .fix input { width:100%; font:inherit; font-size:14px; text-align:center; margin-top:4px; }
+  #wiz ol { margin:0 0 8px; padding-left:22px; }
+  #wiz .warn { color:var(--bad); }
+  .hinfo { margin:0 0 8px; font-size:13px; color:var(--sub); } .hinfo summary { cursor:pointer; } .hinfo p { margin:6px 0 0; } .hinfo code { overflow-wrap:anywhere; user-select:all; }
+</style>
+</head>
+<body>
+<header>
+  <h1><img id="halo" src="images/halo_a1.png" alt="">BlueArchive 인벤토리 스캐너 <small>시험판 v0.13 · 선물 종류·수량 인식</small></h1>
+  <section id="guide" aria-label="안내"><div class="in"><div class="ch"><img class="bd" alt=""><img class="hl" alt=""></div><div class="say"><div class="nm"></div><p class="tx" role="status"></p></div></div></section>
+  <section id="wiz" hidden></section>
+  <div class="bar">
+    <button id="shareBtn" class="primary">게임 창 선택</button>
+    <button id="stopBtn" disabled>공유 중지</button>
+    <button id="snapBtn" disabled>📷 캡처</button>
+    <label><input type="checkbox" id="autoChk" checked> 자동 캡처 (스크롤이 멈추면)</label>
+    <label class="file">이미지 올리기<input type="file" id="fileIn" accept="image/*" multiple hidden></label>
+    <button id="saveAllBtn" disabled>모두 저장</button>
+    <button id="clearBtn" disabled>비우기</button>
+    <label title="Windows 전용 선택 기능"><input type="checkbox" id="helperChk"> 보조 스크립트 사용</label>
+  </div>
+  <div id="helperGuide" hidden>
+    <b>보조 스크립트로 자동 스캔</b> (선택 · Windows 전용) — <a href="scroll_helper.exe" download>scroll_helper.exe 받기</a> <span class="sub">(AutoHotkey가 있으면 <a href="scroll_helper.ahk" download>.ahk</a>도 가능)</span>
+    <ol>
+      <li>「게임 창 선택」으로 BlueArchive 창을 공유합니다.</li>
+      <li><code>scroll_helper.exe</code>를 실행합니다(처음엔 Windows가 "PC 보호" 경고를 띄울 수 있습니다 → 「추가 정보」 → 「실행」. 게임을 관리자 권한으로 켰다면 권한 확인창도 뜹니다 → 「예」). <b>게임 아이템 화면을 먼저 열어 두세요</b> — 실행하면 2초 뒤 스캔이 바로 시작됩니다.</li>
+      <li>스크립트가 필터를 「소모품 + 선물」로 바꾸고 맨 위부터 끝까지 내리며 멈춰 줍니다. 이 페이지는 멈출 때마다 자동 캡처합니다.</li>
+      <li>목록 끝까지 내려가면 끝입니다(스크립트는 스스로 종료). 여기로 돌아와 결과를 확인하세요. 다시 스캔하려면 스크립트를 다시 실행합니다.</li>
+    </ol>
+    <div class="sub">진행 중 <kbd>F10</kbd> = 중지(다시 하려면 스크립트를 다시 실행), <kbd>Ctrl</kbd>+<kbd>F10</kbd> = 스크립트 종료. 게임 창에서 벗어나면 멈춥니다. 화면 비율은 4:3·16:9 모두 지원합니다. 필터는 끝나도 되돌리지 않습니다.</div>
+    <div id="helperInfo"></div>
+  </div>
+  <div id="status">「게임 창 선택」에서 BlueArchive 창을 고르거나, 스크린샷을 올리거나 Ctrl+V로 붙여넣으세요.</div>
+</header>
+<main>
+  <section id="live">
+    <video id="vid" muted playsinline></video>
+    <div id="liveInfo"></div>
+  </section>
+  <section id="result" hidden></section>
+  <section id="list"><div class="empty">아직 캡처가 없습니다.</div></section>
+</main>
+
+<script src="icons.js"></script>
+<script src="scan.js"></script>
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+
+// ── 자동 캡처 판정값 ──
+// 프레임을 64×36 회색조로 줄인 "지문"끼리 평균 밝기 차이(0~255)로 비교한다.
+const POLL_MS     = 200;  // 표본 간격. v0.7: 500 → 200, Worker 타이머라 창이 가려져도 1초로 늦춰지지 않음
+const SIG_W = 64, SIG_H = 36;
+const STABLE_DIFF = 1.5;  // 처음 멈춘 화면과 이 이하로 다르면 "멈춤" (v0.7: 직전 표본 → 처음 멈춘 화면)
+const STABLE_NEED = 2;    // 멈춤이 연속 몇 번 이상이고
+const STABLE_MS   = 600;  // v0.7: 이 시간(ms) 이상 이어지면 캡처. 보조 스크립트가 끌기 끝에 0.4초 누르고 있다가 커서를 빼므로 그보다 길게
+const NEW_DIFF    = 4.0;  // 직전 캡처와 이 이상 달라야 새 캡처로 인정 (같은 화면 중복 방지)
+const BLANK_MEAN  = 4;    // 평균 밝기가 이 이하면 빈 화면(최소화 등)으로 보고 건너뜀
+
+const PLANNER = new URLSearchParams(location.search).has('planner');   // v0.6
+// 12-23 색 테마: 플래너가 넘긴 ?tone= → 플래너가 저장한 값 → arona
+{
+  let tone = new URLSearchParams(location.search).get('tone');
+  if (!tone) try { tone = localStorage.getItem('bondPlanner.tone'); } catch (e) {}
+  tone = tone === 'plana' ? 'plana' : 'arona';
+  document.documentElement.dataset.tone = tone;
+  if (tone === 'plana') document.title += ' · Plana';   // 12-23 보조 프로그램(v0.19)이 이 글자를 보고 안내 띠 색을 정함(BandSetTone). 아래 TITLE보다 먼저 실행돼야 함
+  const halo = $('halo'), S = Math.sin, W = 170, H = W * 0.866, rnd = (a, b) => (a + Math.random() * (b - a)).toFixed(3);
+  halo.src = tone === 'plana' ? 'images/halo_p1.png' : 'images/halo_a1.png';
+  // 둥실둥실(플래너 헤일로와 같은 움직임을 크기에 맞춰 줄임). CSS 애니메이션은 "애니메이션 효과 끔"에서 멈춰서 스크립트로
+  const hl = document.querySelector('#guide .hl');   // v0.10 캐릭터 헤일로도 같은 움직임
+  const tick = now => { const t = now / 1000; hl.style.transform = halo.style.transform = `translate(${S(t * 0.9).toFixed(2)}px,${(S(t * 1.9) * 2.5).toFixed(2)}px) rotate(${(S(t * 1.1 + 1) * 1.2).toFixed(2)}deg)`; requestAnimationFrame(tick); };
+  requestAnimationFrame(tick);
+  // 배경 삼각형: 3칸×4줄 타일. 좌우 끝에서 잘리는 칸은 같은 색으로 칠해 이음새가 안 보이게(플래너 triPattern과 같은 방식)
+  const dark = tone === 'plana' ? '110,100,210' : '70,140,200', K = 6; let p = '';
+  for (let r = 0; r < 4; r++) {
+    const col = Array.from({ length: K }, () => { const v = Math.random(); return v < .25 ? '' : v < .75 ? `rgba(255,255,255,${rnd(.06, .22)})` : `rgba(${dark},${rnd(.03, .07)})`; });
+    for (let k = -1; k < K; k++) {
+      const f = col[(k + K) % K], x = k * W / 2, y0 = r * H, y1 = y0 + H; if (!f) continue;
+      p += `<polygon points="${(k + r) % 2 === 0 ? `${x},${y1} ${x + W / 2},${y0} ${x + W},${y1}` : `${x},${y0} ${x + W},${y0} ${x + W / 2},${y1}`}" fill="${f}"/>`;
+    }
+  }
+  document.documentElement.style.setProperty('--tri', `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${W * 3}" height="${4 * H}" viewBox="0 0 ${W * 3} ${4 * H}"><g opacity="${matchMedia('(prefers-color-scheme:dark)').matches ? .3 : 1}">${p}</g></svg>`)}")`);
+}
+const wiz = { step: '', mode: null };
+let stream = null, track = null, imgCap = null, stopTick = null, work = null, keep = null, keepSig = null;   // keep: 멈춰 있는 동안의 마지막 화면
+let still = null, lastShotSig = null;   // still = { sig: 처음 멈춘 화면, at: 그 시각, n: 이어진 횟수, done: 판정을 마쳤는지, shot: 이 화면의 캡처 }
+let lastPollAt = 0, polls = [], waits = [], better = 0;   // v0.7: 실제 확인 간격, 멈춘 뒤 캡처까지 걸린 시간(ms)
+// v0.5: 보조 스크립트 사용 시 스캔이 끝나면 공유 자동 해제. 웹과 스크립트는 통신하지 않으므로 "조용해짐"으로 판단:
+//   이번 공유에서 리스트로 인식된 캡처가 HELPER_MIN_OK장 이상이고, 마지막 캡처 뒤 HELPER_QUIET_MS 동안 새 캡처가 없으면.
+//   스크립트는 약 3초마다(v0.11, 칸이 늦게 뜨면 5초쯤) 캡처를 만들고, F10을 늦게 눌러도 그때까진 첫 화면 1장뿐이라 해제되지 않음.
+//   grabFrame은 화면이 안 바뀌면 새 프레임을 기다리며 멈출 수 있어, 판정은 poll과 따로 1초 타이머로.
+const HELPER_MIN_OK = 3, HELPER_QUIET_MS = 7000, HALT_MS = 20000;   // v0.13 HALT_MS: 읽은 화면이 적어도(필터 설정 중 멈춤 등) 이만큼 조용하면 중단으로 봄
+// v0.8: 막대가 맨 아래인 화면이 이만큼 그대로면 끝. 보조 스크립트(1.5초)가 다음 스크롤을 시작하기 전에 끝나야 함
+const END_MS = 1200;
+let shareShot0 = 0, lastShotAt = 0, quietTimer = null;
+const shots = [];   // { id, canvas, sig, url, src, time }
+let nextId = 1;
+
+function setStatus(msg, warn) { const s = $('status'); s.textContent = msg; s.className = warn ? 'warn' : ''; }
+
+function toCanvas(src, w, h, c = document.createElement('canvas')) {
+  c.width = w; c.height = h;
+  c.getContext('2d').drawImage(src, 0, 0, w, h);
+  return c;
+}
+
+function signature(c) {
+  const s = document.createElement('canvas');
+  s.width = SIG_W; s.height = SIG_H;
+  const g = s.getContext('2d', { willReadFrequently: true });
+  g.drawImage(c, 0, 0, SIG_W, SIG_H);
+  const d = g.getImageData(0, 0, SIG_W, SIG_H).data;
+  const out = new Float32Array(SIG_W * SIG_H);
+  for (let i = 0; i < out.length; i++) out[i] = 0.299 * d[i*4] + 0.587 * d[i*4+1] + 0.114 * d[i*4+2];
+  return out;
+}
+function sigDiff(a, b) {
+  if (!a || !b) return Infinity;
+  let s = 0;
+  for (let i = 0; i < a.length; i++) s += Math.abs(a[i] - b[i]);
+  return s / a.length;
+}
+function sigMean(a) { let s = 0; for (const v of a) s += v; return s / a.length; }
+
+// 공유 중인 창의 현재 프레임을 원본 해상도 캔버스로.
+// ImageCapture.grabFrame은 탭이 뒤에 있어도 동작해서 우선 사용, 없으면 <video>에서 그림.
+async function grab(into) {   // into: 다시 쓸 캔버스(v0.7: 초당 5번이라 매번 새로 만들지 않음)
+  if (imgCap) {
+    try {
+      const bmp = await imgCap.grabFrame();
+      const c = toCanvas(bmp, bmp.width, bmp.height, into);
+      bmp.close && bmp.close();
+      return c;
+    } catch (e) { /* 아래 video 경로로 */ }
+  }
+  const v = $('vid');
+  if (!v.videoWidth) return null;
+  return toCanvas(v, v.videoWidth, v.videoHeight, into);
+}
+
+async function startShare() {
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia) {
+    setStatus('이 브라우저(또는 열린 방식)에서는 화면 공유를 쓸 수 없습니다. PC의 Chrome·Edge에서 열거나, 스크린샷을 올려 주세요.', true);
+    return;
+  }
+  // v0.6: 창을 고르면 브라우저가 게임 창을 앞으로 띄울 수 있음 → 플래너 연결 때는 바로 자동/수동을 골라야 하므로 이 창에 머묾
+  let focusOpt = {};
+  if (PLANNER) try { const controller = new CaptureController(); controller.setFocusBehavior('no-focus-change'); focusOpt = { controller }; } catch (e) {}
+  wizTell('picker');
+  try {
+    stream = await navigator.mediaDevices.getDisplayMedia({
+      ...focusOpt,
+      video: { displaySurface: 'window', frameRate: 10, cursor: 'never' },   // 커서 숨김은 브라우저가 지원할 때만
+      audio: false,
+      monitorTypeSurfaces: 'exclude',   // v0.9: 「전체 화면」 탭 숨김(지원하지 않는 브라우저는 무시)
+      selfBrowserSurface: 'exclude',
+      surfaceSwitching: 'exclude',
+    });
+  } catch (e) {
+    setStatus('창 선택이 취소되었습니다.', true);
+    wizTell(wiz.step);
+    return;
+  }
+  track = stream.getVideoTracks()[0];
+  track.addEventListener('ended', () => { stopShare(); if (PLANNER) wizEnded(); });
+  imgCap = ('ImageCapture' in window) ? new ImageCapture(track) : null;
+  const v = $('vid');
+  v.srcObject = stream;
+  // v0.9: 화면이 안 들어오는 창(최소화 등)이면 play()가 끝나지 않으므로 1.5초까지만 기다림
+  await Promise.race([v.play().catch(() => {}), new Promise(r => setTimeout(r, 1500))]);
+  if (!track) return;   // 기다리는 사이 공유를 멈춤
+  $('live').classList.add('on');
+  $('shareBtn').disabled = true; $('stopBtn').disabled = false; $('snapBtn').disabled = false;
+  still = null; lastPollAt = 0; polls = []; waits = []; better = 0;
+
+  const st = track.getSettings();
+  if (st.displaySurface && st.displaySurface !== 'window') {
+    setStatus('창이 아니라 「' + st.displaySurface + '」가 공유되었습니다. 동작은 하지만, 「창」 탭에서 BlueArchive를 고르는 것을 권합니다.', true);
+  } else {
+    // Chrome은 cursor:'never'를 지원하지 않아(156 확인) 게임 커서가 공유 화면에 그려짐.
+    // 커서가 가린 칸은 다른 캡처에서 다시 읽히므로, 마지막 화면만 커서를 리스트 밖으로 빼 달라고 안내.
+    const cursorHidden = st.cursor === 'never';
+    if ($('helperChk').checked)   // v0.5: 보조 스크립트를 쓰면 스크롤·커서는 스크립트가 처리
+      setStatus('공유 중. 게임 아이템 화면을 열어 둔 채 보조 스크립트를 실행하면 필터 설정부터 끝까지 진행합니다. 멈출 때마다 자동으로 캡처합니다.');
+    else setStatus('공유 중. 게임에서 인벤토리를 조금씩 스크롤하세요. 멈출 때마다 자동으로 캡처합니다 (앞 화면의 마지막 줄이 다음 화면에 보이게).' +
+              (cursorHidden ? '' : ' 커서가 칸을 가리면 그 칸은 다른 캡처에서 읽습니다. 맨 끝 화면에서는 커서를 리스트 밖으로 빼 주세요.'));
+  }
+  shareShot0 = shots.length; lastShotAt = Date.now();
+  clearInterval(quietTimer);
+  quietTimer = setInterval(quietCheck, 1000);
+  if (PLANNER) {
+    wizShow('look');
+    // 창이 최소화돼 있으면 화면이 아예 안 들어오므로 시간으로도 넘어감
+    const from = track; setTimeout(() => { if (track === from && wiz.step === 'look') wizShow('nolist'); }, LOOK_MS + 1000);
+  }
+  startTick();
+}
+
+// 조용해짐 판정. v0.13: 화면 타이머와 Worker 박자(startTick) 양쪽에서 부름 — 창이 가려져 타이머가 느려져도 늦지 않게
+function quietCheck() {
+  if (!track || !(PLANNER ? wiz.mode === 'auto' && ['auto', 'scan'].includes(wiz.step) : $('helperChk').checked)) return;
+  const okN = shots.slice(shareShot0).filter(s => s.res && s.res.ok).length, quiet = Date.now() - lastShotAt;
+  if (PLANNER) {
+    if (okN >= HELPER_MIN_OK && quiet >= HELPER_QUIET_MS || wiz.step === 'scan' && quiet >= HALT_MS) wizFinish(true);
+  } else if (okN >= HELPER_MIN_OK && quiet >= HELPER_QUIET_MS) {
+    stopShare();
+    setStatus(`보조 스크립트 스캔이 끝난 것으로 보고 화면 공유를 멈췄습니다 (${HELPER_QUIET_MS / 1000}초 동안 새 캡처 없음). 아래 결과를 확인하세요.`);
+  }
+}
+// v0.13: 자동 스캔 중 이 창이 선택된 채로 1초 있으면 중단된 것. 보조 프로그램이 시작할 때 창을 정리하며 잠깐(0.5초 이하) 선택하는 것은 거름
+addEventListener('focus', () => setTimeout(() => { if (PLANNER && track && wiz.step === 'scan' && wiz.mode === 'auto' && document.hasFocus()) wizFinish(); }, 1000));
+
+// v0.8: 자동 스캔이 맨 끝에 닿았는지. 이번 공유에서 맨 위 화면을 본 뒤(필터를 바꾸기 전 화면이 맨 아래였던 경우를 거름) 맨 아래 화면이 마지막 캡처이고,
+//       그 화면의 칸이 모두 읽혔을 때만. 늦게 뜬 칸이 있으면 1초마다 다시 읽고, 끝내 못 읽으면 예전처럼 HELPER_QUIET_MS로 끝남
+function listEnd(now) {
+  if (!(PLANNER ? wiz.mode === 'auto' && ['auto', 'scan'].includes(wiz.step) : $('helperChk').checked) || !still.done || now - still.at < END_MS) return false;
+  const mine = shots.slice(shareShot0), last = mine[mine.length - 1], bar = s => s.res && s.res.ok && s.res.bar;
+  if (!last || still.shot !== last || !bar(last) || !last.res.bar.bottom) return false;
+  if (!mine.slice(0, -1).some(s => bar(s) && s.res.bar.top)) return false;
+  const full = () => last.res.rows.every(r => r.topCut || (!r.bottomCut && r.cells.every(c => c.sure && c.tier)));
+  if (full()) return true;
+  if (now - (still.readAt || 0) >= 1000) { still.readAt = now; readLast(); }
+  return full();
+}
+function stopShare() {
+  if (stopTick) stopTick();
+  readLast(); still = null;   // v0.7.1: 마지막 화면은 다시 움직이지 않으므로 여기서
+  clearInterval(quietTimer); quietTimer = null;
+  if (stream) stream.getTracks().forEach(t => t.stop());
+  stream = null; track = null; imgCap = null;
+  $('vid').srcObject = null;
+  $('live').classList.remove('on');
+  $('shareBtn').disabled = false; $('stopBtn').disabled = true; $('snapBtn').disabled = true;
+  setStatus('공유를 멈췄습니다.');
+}
+
+// v0.7: 화면의 타이머는 창이 가려지면 1초 간격으로 늦춰지지만 Worker의 타이머는 그대로라, Worker가 박자만 보내 줌.
+//       앞의 확인이 안 끝났으면(분석 중, 새 프레임 대기 중) 그 박자는 건너뜀. Worker를 못 만들면 예전처럼 화면 타이머로.
+function startTick() {
+  if (stopTick) stopTick();
+  let busy = false, w = null, iv = 0;
+  const tick = async () => {
+    if (busy || !track || track.readyState !== 'live') return;
+    busy = true;
+    try { await poll(); } catch (e) { console.error(e); }
+    busy = false;
+  };
+  const plain = () => { if (!iv) iv = setInterval(tick, POLL_MS); };
+  try {
+    const url = URL.createObjectURL(new Blob([`setInterval(() => postMessage(0), ${POLL_MS})`], { type: 'text/javascript' }));
+    w = new Worker(url);
+    w.onmessage = () => { quietCheck(); tick(); };
+    w.onerror = () => { if (stopTick === stop) plain(); };
+  } catch (e) { plain(); }
+  const stop = () => { if (w) w.terminate(); clearInterval(iv); stopTick = null; };
+  stopTick = stop;
+}
+
+async function poll() {
+  const from = track;
+  const c = await grab(work || (work = document.createElement('canvas')));
+  if (!c || track !== from) return;   // 기다리는 사이 공유가 끝남
+  const now = Date.now();
+  if (lastPollAt) polls.push(now - lastPollAt);
+  lastPollAt = now;
+  if (PLANNER && (wiz.step === 'look' || wiz.step === 'nolist')) {   // v0.9: 아이템 화면이 보이면 다음으로
+    if (BAScan.titleSeen(c.getContext('2d').getImageData(0, 0, c.width, Math.min(c.height, Math.ceil(c.width * 0.08)))).ok) wizShow('mode');
+    else if (wiz.step === 'look' && now - wiz.at >= LOOK_MS) wizShow('nolist');
+  }
+  const sig = signature(c);
+  const d = sigDiff(sig, still && still.sig);
+  if (d <= STABLE_DIFF) still.n++; else { readLast(); still = { sig, at: now, n: 0, done: false }; }
+  work = keep; keep = c; keepSig = sig;
+  const blank = sigMean(sig) <= BLANK_MEAN;
+  const dLast = sigDiff(sig, lastShotSig);
+  $('liveInfo').textContent =
+    `${c.width}×${c.height} · 움직임 ${isFinite(d) ? d.toFixed(1) : '-'} · ` +
+    `직전 캡처와 차이 ${isFinite(dLast) ? dLast.toFixed(1) : '-'}` + (blank ? ' · 빈 화면' : '');
+  if (listEnd(now)) {
+    stopShare();
+    if (PLANNER) wizFinish(true);
+    else setStatus('목록의 맨 끝까지 읽어 화면 공유를 멈췄습니다. 아래 결과를 확인하세요.');
+    return;
+  }
+  if (still.done || still.n < STABLE_NEED || !$('autoChk').checked || (PLANNER && !['auto', 'scan', 'manual'].includes(wiz.step)) || blank) return;
+  // 멈춘 화면마다 한 번만 판정해서 캡처. 직전 캡처와 거의 같은 화면이면(늦게 뜬 아이콘 등으로 조금만 바뀜) 그 캡처를 다시 읽음
+  if (now - still.at < STABLE_MS) return;
+  still.done = true;
+  if (dLast >= NEW_DIFF) { waits.push(now - still.at); still.shot = addShot(toCanvas(c, c.width, c.height), sig, '자동'); }
+  else still.shot = shots[shots.length - 1];
+}
+function readLast() { if (still && still.shot && keep) reread(still.shot, keep, keepSig); }
+// v0.7.1: 같은 화면을 다시 분석해서, 더 많이 읽었을 때만 나중 것으로 바꿈(v0.7.3: 같으면 처음 것 — 나중 것엔 끌기 직전 커서가 찍힘)
+function reread(shot, c, sig) {
+  if (!shot || shot.src !== '자동' || !shots.includes(shot)) return;
+  const q = r => !r || !r.ok ? -1 : r.rows.reduce((a, w) => a + w.cells.reduce((b, x) => b + 1 + (x.sure ? 1 : 0) + (x.item ? 1 : 0) + (x.itemSure ? 1 : 0), 0), 0);
+  let res;
+  try { res = BAScan.analyzeImage(c.getContext('2d').getImageData(0, 0, c.width, c.height)); } catch (e) { console.error(e); return; }
+  const a = q(shot.res), b = q(res);
+  if (b <= a) return;
+  better++;
+  lastShotSig = sig;
+  shot.res = res; shot.sig = sig; shot.canvas = toCanvas(c, c.width, c.height);
+  shot.canvas.toBlob(blob => { if (shot.url) URL.revokeObjectURL(shot.url); shot.url = URL.createObjectURL(blob); render(); }, 'image/png');
+  updateResult();
+  if (PLANNER) wizProgress();
+}
+// v0.7: 보조 스크립트의 대기 시간(WaitMs)을 정하려고 실제 시간을 잼. v0.7.4: 플래너로는 보내지 않고, 경고가 나왔을 때의 진단 줄에만 씀
+function timing() {
+  if (!polls.length || !waits.length) return '';
+  const s = a => { const b = a.slice().sort((x, y) => x - y), f = v => (v / 1000).toFixed(2); return `보통 ${f(b[b.length >> 1])}초, 최대 ${f(b[b.length - 1])}초`; };
+  return `화면 확인 간격 ${s(polls)} · 멈춘 뒤 캡처까지 ${s(waits)} · 다시 읽어 나아진 화면 ${better}장`;
+}
+// v0.7.1: 경고가 나왔을 때 원인을 볼 수 있게 — 화면별 읽은 행 수(x = 리스트 못 찾음)와 어느 묶음(A, B…)에 들어갔는지
+function diag() {
+  const last = shots[shots.length - 1];
+  const of = i => { const g = lastGroups.findIndex(x => x.shots.includes(i)); return g < 0 ? '' : String.fromCharCode(65 + g); };
+  return `진단: ${last ? `${last.canvas.width}×${last.canvas.height}` : ''} · 화면 ` + shots.map((s, i) => (s.res && s.res.ok ? s.res.rows.length : 'x') + of(i)).join(' ') + ` · ${timing()}`;
+}
+
+async function manualSnap() {
+  const c = await grab();
+  if (!c) { setStatus('아직 프레임을 받지 못했습니다.', true); return; }
+  addShot(c, signature(c), '수동');
+}
+
+function stamp(d) {
+  const p = n => String(n).padStart(2, '0');
+  return `${d.getFullYear()}${p(d.getMonth()+1)}${p(d.getDate())}_${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}`;
+}
+
+function addShot(canvas, sig, src) {
+  const shot = { id: nextId++, canvas, sig, url: null, src, time: new Date(), res: null };
+  shots.push(shot);
+  lastShotSig = sig; lastShotAt = Date.now();
+  try {
+    shot.res = BAScan.analyzeImage(canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height));
+  } catch (e) { console.error(e); shot.res = { ok: false, why: '분석 오류: ' + e.message }; }
+  canvas.toBlob(blob => { shot.url = URL.createObjectURL(blob); render(); }, 'image/png');
+  setStatus(`캡처 ${shots.length}장 (${src}, ${canvas.width}×${canvas.height})` +
+            (shot.res.ok ? '' : ` — 인벤토리 리스트를 찾지 못함: ${shot.res.why}`), !shot.res.ok);
+  updateResult();
+  if (PLANNER) { wizProgress(); if (wiz.mode === 'auto') setStatus(''); }   // 자동은 필터 설정 창이 찍히는 게 정상이라 "리스트를 찾지 못함"을 띄우지 않음
+  return shot;
+}
+
+// ── 결과: 모든 캡처를 합쳐 표로 ──
+let lastGroups = [];
+let giftOnly = false;
+const TIER_NAME = { N: '회색', R: '파랑', SR: '금색', SSR: '보라' };
+function updateResult() {
+  const box = $('result');
+  const res = shots.map(s => s.res);
+  lastGroups = BAScan.mergeShots(res);
+  if (!lastGroups.length) { box.hidden = true; box.innerHTML = ''; return; }
+  box.hidden = false;
+  const total = lastGroups.reduce((a, g) => a + g.items.length, 0);
+  const unsure = lastGroups.reduce((a, g) => a + g.items.filter(i => !i.sure || (i.key && !i.itemSure)).length, 0);
+  const giftN = lastGroups.reduce((a, g) => a + g.items.filter(i => i.key).length, 0);
+  box.innerHTML = `<h2>스캔 결과 — ${total}칸 중 선물 ${giftN}종` + (unsure ? ` (확인 필요 ${unsure})` : '') + `</h2>` +
+    `<label class="note"><input type="checkbox" id="giftOnly"${giftOnly ? ' checked' : ''}> 선물만 보기</label>` +
+    (lastGroups.length > 1 ? `<div class="note warn">캡처가 ${lastGroups.length}묶음으로 나뉘었습니다. 서로 겹치는 행이 없으면 이어 붙일 수 없습니다 — 묶음 사이 구간을 한 장 더 찍어 주세요. (다른 리스트를 찍은 거라면 그대로 두셔도 됩니다)</div>` : '');
+  lastGroups.forEach((g, gi) => {
+    const sec = document.createElement('div'); sec.className = 'grp';
+    const ids = g.shots.map(i => '#' + shots[i].id).join(' ');
+    sec.innerHTML = `<h3>묶음 ${gi + 1}: ${g.items.length}칸, ${g.rows}행</h3>` +
+      `<div class="note">캡처 ${ids}</div>` +
+      (g.gaps.length ? `<div class="note warn">${g.gaps.map(r => r + 1).join(', ')}번째 행이 비어 있습니다.</div>` : '');
+    const grid = document.createElement('div'); grid.className = 'items';
+    for (const it of g.items) {
+      if (giftOnly && !it.key) continue;
+      const el = document.createElement('div');
+      el.className = `item t-${it.tier || 'x'}` + (it.sure && (!it.key || it.itemSure) ? '' : ' unsure');
+      const label = it.key ? (it.name || '이름 미확인 선물') : '선물 아님';
+      el.title = `${label}\n${it.row + 1}행 ${it.col + 1}열 · ${TIER_NAME[it.tier] || '등급?'} · ` +
+                 (it.count == null ? '수량을 읽지 못함' : `x${it.count}`) + (it.sure ? '' : ' (수량 확인 필요)') +
+                 (it.key && !it.itemSure ? ' (종류 확인 필요)' : '') + ` · ${it.seen}장에서 봄`;
+      if (!giftOnly) el.style.gridColumn = String(it.col + 1);
+      const c = document.createElement('canvas'); c.width = it.nc.w; c.height = it.nc.h;
+      c.getContext('2d').putImageData(new ImageData(it.nc.data, it.nc.w, it.nc.h), 0, 0);
+      const cnt = document.createElement('span'); cnt.className = 'cnt';
+      cnt.textContent = it.count == null ? '?' : 'x' + it.count;
+      const nm = document.createElement('span'); nm.className = 'nm' + (it.key ? '' : ' none');
+      nm.textContent = it.key ? (it.name || '이름 미확인') : '—';
+      el.append(c, cnt, nm); grid.appendChild(el);
+    }
+    sec.appendChild(grid); box.appendChild(sec);
+  });
+  const tools = document.createElement('div'); tools.className = 'tools';
+  tools.innerHTML = '<button id="jsonCopy">JSON 복사</button><button id="jsonSave">JSON 저장</button>';
+  box.appendChild(tools);
+  $('giftOnly').onchange = e => { giftOnly = e.target.checked; updateResult(); };
+  $('jsonCopy').onclick = async () => { await navigator.clipboard.writeText(resultJson()); setStatus('결과 JSON을 클립보드에 복사했습니다.'); };
+  $('jsonSave').onclick = () => {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([resultJson()], { type: 'application/json' }));
+    a.download = `inventory_${stamp(new Date())}.json`; a.click();
+  };
+}
+function resultJson() {
+  // gifts: BondPlanner 선물 키(sr0~34, ssr0~12, bq120, bq240, box …) → 수량. 수량을 못 읽은 선물은 빠짐.
+  const gifts = {};
+  for (const g of lastGroups) for (const i of g.items) if (i.key && i.count != null) gifts[i.key] = i.count;
+  return JSON.stringify({
+    format: 'ba-inventory-scan', version: 2, scannedAt: new Date().toISOString(), gifts,
+    groups: lastGroups.map(g => ({ rows: g.rows, gaps: g.gaps,
+      items: g.items.map(i => ({ row: i.row, col: i.col, tier: i.tier, count: i.count, sure: i.sure,
+                                 key: i.key, id: i.id, name: i.name, itemSure: i.itemSure })) })),
+  }, null, 1);
+}
+
+function removeShot(id) {
+  const i = shots.findIndex(s => s.id === id);
+  if (i < 0) return;
+  if (shots[i].url) URL.revokeObjectURL(shots[i].url);
+  shots.splice(i, 1);
+  lastShotSig = shots.length ? shots[shots.length - 1].sig : null;
+  render();
+  updateResult();
+}
+
+function fileName(s) { return `inv_${stamp(s.time)}_${String(s.id).padStart(2, '0')}.png`; }
+
+function render() {
+  const list = $('list');
+  list.innerHTML = '';
+  if (!shots.length) list.innerHTML = '<div class="empty">아직 캡처가 없습니다.</div>';
+  for (const s of shots) {
+    if (!s.url) continue;
+    const el = document.createElement('div');
+    el.className = 'shot';
+    el.innerHTML =
+      `<img alt="">` +
+      `<div class="meta"><span>#${s.id} · ${s.src} · ${s.canvas.width}×${s.canvas.height}</span>` +
+      `<span><a download>저장</a> <button>삭제</button></span></div>` +
+      (s.res ? (s.res.ok
+        ? `<span class="badge ok">리스트 ${s.res.rows.length}행 인식</span>`
+        : `<span class="badge ng">인벤토리 리스트 아님 (${s.res.why})</span>`) : '');
+    el.querySelector('img').src = s.url;
+    const a = el.querySelector('a'); a.href = s.url; a.download = fileName(s);
+    el.querySelector('button').onclick = () => removeShot(s.id);
+    list.appendChild(el);
+  }
+  $('saveAllBtn').disabled = $('clearBtn').disabled = !shots.length;
+}
+
+async function saveAll() {
+  for (const s of shots) {
+    if (!s.url) continue;
+    const a = document.createElement('a');
+    a.href = s.url; a.download = fileName(s);
+    document.body.appendChild(a); a.click(); a.remove();
+    await new Promise(r => setTimeout(r, 250));   // 연속 다운로드가 씹히지 않게
+  }
+}
+
+function clearAll() {
+  for (const s of shots) if (s.url) URL.revokeObjectURL(s.url);
+  shots.length = 0; lastShotSig = null; shareShot0 = 0;
+  render();
+  updateResult();
+}
+
+function addImageFile(file) {
+  if (!file || !file.type.startsWith('image/')) return;
+  const url = URL.createObjectURL(file);
+  const img = new Image();
+  img.onload = () => {
+    const c = toCanvas(img, img.naturalWidth, img.naturalHeight);
+    URL.revokeObjectURL(url);
+    addShot(c, signature(c), '업로드');
+  };
+  img.src = url;
+}
+
+// ── v0.6: 플래너 연결(단계 안내) ──
+const HELPER_URL = 'scroll_helper.exe';         // 보조 프로그램(exe) 받는 주소(이 페이지와 같은 곳). 다른 사이트 주소면 바탕화면에 바로 저장하지 못하고 일반 다운로드가 될 수 있음
+// v0.11: 받은 파일이 원본인지 확인하는 값. exe를 다시 컴파일하면 bond_planner/tools/sync_scanner.ps1이 고침(손으로 고치지 말 것)
+const HELPER_SHA = '7AF597A447F1F43241C1B85D30F640B29D6D81EE19F1884C9555AE64231C9975';
+const HELPER_INFO = '<details class="hinfo"><summary>파일 확인 · 완전히 지우는 방법</summary>' +
+  `<p><b>원본 확인</b>: PowerShell에서 <code>Get-FileHash 파일경로</code>를 실행한 값이 아래와 같으면 원본입니다.<br>SHA-256 <code>${HELPER_SHA}</code></p>` +
+  '<p><b>지우기</b>: 스캔이 끝나면 scroll_helper.exe를 지우셔도 됩니다. Windows에 등록된 실행 주소까지 지우려면 명령 프롬프트에서 아래를 실행해 주세요.<br><code>reg delete "HKCU\\Software\\Classes\\ba-gift-scan" /f</code></p></details>';
+$('helperInfo').innerHTML = HELPER_INFO;
+// v0.11: 받는 쪽 주소. 웹에서는 같은 사이트의 플래너에만, file://로 열면 출처가 "null"이라 지정할 수 없어 '*'
+const POST_TO = location.protocol === 'file:' ? '*' : location.origin;
+const HELPER_PROTO = 'ba-gift-scan://start';    // scroll_helper.exe가 첫 실행 때 등록하는 주소
+const HELPER_READY = 'baScan.helperReady';      // '1' = 자동 스캔을 끝까지 해 본 적 있음 → 다음부터 「자동」을 누르면 바로 실행
+const PLANNER_KEY = /^(sr\d+|ssr\d+|bq120|bq240|box)$/;   // 플래너에 칸이 있는 것(선물 상자 rbox·collab_burger는 없음)
+const FIRST = new URLSearchParams(location.search).has('first');   // 12-23 시험용: 플래너를 ?first=1로 열면 항상 처음 쓰는 사람처럼 저장 화면부터 보임
+const helperReady = () => { if (FIRST) return false; try { return localStorage.getItem(HELPER_READY) === '1'; } catch (e) { return false; } };
+let wizFixed = {}, wizAck = null, wizCut = false, wizHalt = false;   // v0.12 wizCut: 자동 스캔이 목록 끝까지 못 감, wizHalt: 그중 사용자가 끝내기를 누른 것이 아님
+let wizSaved = '';   // 12-23 보조 프로그램을 방금 받은 곳('바탕화면'·'다운로드 폴더'). 있으면 auto 단계가 저장 안내 대신 실행 안내를 보임
+
+function wizStart() {
+  document.body.classList.add('wiz');
+  $('wiz').hidden = false;
+  guideInit();
+  addEventListener('message', e => { if (e.source === window.opener && e.data && e.data.type === 'ba-gift-scan-ok' && wizAck) wizAck(); });
+  wizShow('share');
+}
+function wizActs(list) {   // [글자, 할 일, 주 버튼 여부]
+  const box = document.createElement('div'); box.className = 'act';
+  for (const [label, fn, main] of list) {
+    const b = document.createElement('button'); b.textContent = label; if (main) b.className = 'primary';
+    b.onclick = fn; box.append(b);
+  }
+  $('wiz').append(box);
+  const m = box.querySelector('.primary'); if (m) m.focus();
+}
+// ── v0.10: 캐릭터 + 말풍선 ──
+// 단계별 대사. [표정, 아로나(해요체·느낌표), 프라나(합니다체·짧은 상태 보고)]. mode·auto는 사용자가 정한 문구이므로 임의로 바꾸지 말 것.
+// 표정: start = 기본, process1 = 오동작·확인 필요, process2 = 진행 중, comp = 완료. 단계 이름은 wizTell과 같음
+const GUIDE_SAY = {
+  share: ['start', '「게임 창 선택」을 눌러 주세요!',
+    '대기 중. 「게임 창 선택」을 눌러 주십시오.'],
+  picker: ['start', '「창(Window)」 탭에서 BlueArchive를 고르고 「공유」를 눌러 주세요! 목록에 없으면 작업 표시줄에서 게임을 한 번 눌러 주세요.',
+    '「창(Window)」 탭에서 BlueArchive를 선택한 뒤, 「공유」를 눌러 주십시오. 목록에 없으면 작업 표시줄에서 게임을 한 번 눌러 주십시오.'],
+  look: ['process2', '게임 화면을 확인하고 있어요. 잠시만 기다려 주세요!',
+    '게임 화면 확인 중. 잠시 기다려 주십시오.'],
+  nolist: ['process1', '어라? 아이템 화면이 안 보여요. 게임에서 아이템 인벤토리를 열어 주세요!',
+    '아이템 화면이 확인되지 않습니다. 게임에서 아이템 인벤토리를 열어 주십시오.'],
+  mode: ['start', '어떤 방법으로 할까요? 자동은 보조 프로그램(약 1.8 MB)을 받아야 하고, 수동은 선생님이 직접 스크롤해 주셔야 해요!',
+    '스캔 방법을 선택해 주십시오. 자동은 보조 프로그램(약 1.8 MB)이 필요합니다. 수동은 선생님이 직접 스크롤하셔야 합니다.'],
+  helper: ['start', '「바탕화면에 다운로드」를 눌러 주세요! 스캔이 끝나면 지우셔도 괜찮아요.',
+    '「바탕화면에 다운로드」를 눌러 주십시오. 스캔 후에는 삭제하셔도 문제없습니다.'],
+  run: ['start', '다운로드했어요! 받은 scroll_helper.exe를 실행해 주세요.',
+    '다운로드 확인. 받은 scroll_helper.exe를 실행해 주십시오.'],
+  auto: ['process2', '보조 프로그램을 부르고 있어요. 브라우저에서 「열기」를 눌러 주세요! 안 켜지면 「다시 받기」를 눌러 주세요.',
+    '보조 프로그램 호출 중. 브라우저에서 「열기」를 눌러 주십시오. 실행되지 않으면 「다시 받기」를 눌러 주십시오.'],
+  launch: ['process2', '보조 프로그램을 부르고 있어요. 브라우저에서 「열기」를 눌러 주세요! 안 켜지면 「바탕화면에 다운로드」를 눌러 주세요.',
+    '보조 프로그램 호출 중. 브라우저에서 「열기」를 눌러 주십시오. 실행되지 않으면 「바탕화면에 다운로드」를 눌러 주십시오.'],
+  scan: ['process2', '열심히 읽고 있어요! 마우스는 잠시만 그대로 두세요. 멈추고 싶으시면 F10을 눌러 주세요.',
+    '스캔 진행 중. 마우스를 움직이지 말아 주십시오. 중단하시려면 F10을 눌러 주십시오.'],
+  manual: ['process2', '필터를 「소모품 + 선물」로 바꾸고, 맨 위부터 조금씩 멈추면서 내려 주세요. 다 내리셨으면 「스캔 끝내기」를 눌러 주세요!',
+    '필터를 「소모품 + 선물」로 변경한 뒤, 맨 위부터 조금씩 멈추면서 내려 주십시오. 끝까지 내리셨다면 「스캔 끝내기」를 눌러 주십시오.'],
+  review: ['process1', '으음, 헷갈리는 게 있어요. 확인해 주시겠어요?',
+    '확실하지 않은 항목이 있습니다. 확인을 부탁드립니다.'],
+  stop: ['process1', '어라? 스캔이 중간에 멈췄어요. 「다시 스캔」을 눌러 주세요!',
+    '스캔이 중간에 중단되었습니다. 「다시 스캔」을 눌러 주십시오.'],
+  none: ['process1', '앗, 읽은 선물이 없어요. 아이템 인벤토리를 연 뒤, 「다시 스캔」을 눌러 주세요!',
+    '읽은 선물이 없습니다. 아이템 인벤토리를 연 뒤, 「다시 스캔」을 눌러 주십시오.'],
+  send: ['process2', '플래너로 보내고 있어요!', '플래너로 전송 중.'],
+  done: ['comp', '다 보냈어요! 이 창은 곧 닫혀요.', '전송 완료. 이 창은 곧 닫힙니다.'],
+  fail: ['process1', '앗, 결과를 못 보냈어요. 「다시 보내기」를 눌러 주세요!',
+    '결과 전송 실패. 「다시 보내기」를 눌러 주십시오.'],
+};
+const PLANA = document.documentElement.dataset.tone === 'plana';
+const [WHO, WHO_CX, WHO_AR, WHO_HALO] = PLANA ? ['프라나', '-53.7%', '939/1200', '61.7% 9.9%'] : ['아로나', '-51.6%', '825/1200', '63% 8.3%'];   // 이름, 몸 중심 이동량, 그림 비율, 헤일로 중심(플래너 SCENE_WHO와 같음)
+const SAY_CPS = 45;                     // 대사가 1초에 나오는 글자 수
+const LOOK_WAIT = 700, LOOK_READ = 1000;   // look은 금방 끝나므로 LOOK_WAIT 안에 다음 단계가 오면 건너뛰고, 나왔으면 LOOK_READ만큼 보여 준 뒤 다음 대사로(단계는 기다리지 않음)
+const faceSrc = (face, halo) => `images/char/${PLANA ? 'plana' : 'arona'}_${face}${halo ? '_halo' : ''}.webp`;
+const faceKeep = [];   // 미리 받은 그림(표정이 바뀔 때 비지 않게)
+let sayStep = '', sayTimer = 0, lookTimer = 0, lookHold = false, sayNext = '';
+function guideInit() {
+  const g = $('guide'), ch = g.querySelector('.ch');
+  ch.style.setProperty('--cx', WHO_CX); ch.style.setProperty('--ar', WHO_AR);
+  g.querySelector('.hl').style.transformOrigin = WHO_HALO; g.querySelector('.nm').textContent = WHO;
+  for (const f of ['start', 'process1', 'process2', 'comp']) for (const h of [0, 1]) { const i = new Image(); i.src = faceSrc(f, h); faceKeep.push(i); }
+}
+function guideSay(step, now) {   // now = 기다리지 않고 바로(look 전용)
+  const say = GUIDE_SAY[step], g = $('guide'); if (!say) return;
+  g.classList.toggle('low', step === 'picker');
+  if (lookHold) { sayNext = step; return; }
+  clearTimeout(lookTimer);
+  if (step === 'look' && !now) { lookTimer = setTimeout(() => guideSay('look', true), LOOK_WAIT); return; }
+  if (step === sayStep) return;
+  sayStep = step;
+  const ch = g.querySelector('.ch'), bd = ch.querySelector('.bd'), tx = g.querySelector('.tx'), src = faceSrc(say[0]), text = say[PLANA ? 2 : 1];
+  if (bd.getAttribute('src') !== src) {   // 표정이 바뀔 때 살짝 튐
+    bd.src = src; ch.querySelector('.hl').src = faceSrc(say[0], 1);
+    ch.animate([{ translate: '0 0' }, { translate: '0 -8px', offset: .4 }, { translate: '0 0' }], { duration: 300, easing: 'ease-out' });
+  }
+  clearInterval(sayTimer);
+  if (step === 'look') {   // 한 번에 보여 줌
+    tx.textContent = text; lookHold = true; sayNext = '';
+    lookTimer = setTimeout(() => { lookHold = false; if (sayNext) guideSay(sayNext); }, LOOK_READ);
+    return;
+  }
+  const rest = document.createElement('span'), shown = document.createTextNode(''), t0 = performance.now();
+  rest.textContent = text; tx.replaceChildren(shown, rest);
+  sayTimer = setInterval(() => {
+    const n = Math.floor((performance.now() - t0) / 1000 * SAY_CPS);
+    shown.data = text.slice(0, n); rest.textContent = text.slice(n);
+    if (n >= text.length) clearInterval(sayTimer);
+  }, 16);
+}
+const TITLE = document.title;
+const LOOK_MS = 1000;   // v0.9: 공유 직후 이만큼 봐도 「아이템」 제목이 없으면 안내
+// 12-23 지금 단계를 플래너에 알림 → 뒤의 플래너 화면에서 캐릭터가 그 단계의 대사를 말함(플래너 GUIDE_SAY). 'picker' = 브라우저의 공유 창이 떠 있는 동안
+function wizTell(step) {
+  guideSay(step);
+  if (PLANNER && window.opener) try { window.opener.postMessage({ type: 'ba-gift-scan-step', step }, POST_TO); } catch (e) {}
+}
+function wizShow(step, why) {
+  wiz.step = step;
+  wizTell(step === 'review' && wizHalt ? 'stop' : step !== 'auto' ? step : wizSaved ? 'run' : helperReady() ? step : 'helper');   // stop = 중간에 멈춤, helper = 보조 프로그램을 아직 안 써 봄 → 저장 안내, run = 방금 받음 → 실행 안내
+  // v0.8: 보조 스크립트(FindDone)가 이 제목을 보고 이 창을 앞으로 가져옴. 글자를 바꾸면 스크립트도 함께 바꿀 것
+  document.title = ['review', 'none', 'fail'].includes(step) ? '스캔 확인 필요 · ' + TITLE : TITLE;
+  const w = $('wiz');
+  if (step === 'share') {
+    wiz.mode = null;
+    w.innerHTML = '<h2>1. 게임 화면 공유</h2><p>버튼을 누르면 뜨는 창에서 <b>BlueArchive</b>를 골라 「공유」를 누르시면 됩니다.</p>' +
+      '<p class="sub"><b>목록에 게임이 없으면</b> 작업 표시줄에서 게임을 한 번 눌러 주세요. 최소화된 게임은 목록에 나오지 않습니다.</p>' +   // 12-23 전체화면 → 창 모드로 바꾼 직후 최소화돼 목록에서 빠짐(dev/window_watch.ps1로 확인)
+      '<p class="sub">게임은 아이템 인벤토리를 열어 둔 상태여야 합니다. 화면은 이 브라우저 안에서만 읽고 어디로도 보내지 않습니다.</p>';
+    wizActs([['게임 창 선택', startShare, true]]);
+    setStatus('');
+  } else if (step === 'look') {
+    wiz.at = Date.now();
+    w.innerHTML = '<h2>게임 화면을 확인하는 중…</h2>';
+  } else if (step === 'nolist') {
+    w.innerHTML = '<p><b>아이템 인벤토리</b>가 열리면 자동으로 넘어갑니다.</p>' +
+      '<p class="sub">게임 창이 최소화되어 있으면 화면을 읽을 수 없습니다. 다른 창을 골랐다면 아래에서 다시 선택해 주세요.</p>';
+    wizActs([['다른 창 선택', () => { stopShare(); wizShow('share'); startShare(); }, true], ['그래도 계속', () => wizShow('mode')]]);
+  } else if (step === 'mode') {
+    w.innerHTML = '<h2>2. 스캔 방법</h2><div class="pick"><button id="wAuto"><b>자동</b>보조 프로그램이 필터를 맞추고 끝까지 내려 줍니다 (Windows)</button>' +
+      '<button id="wManual"><b>수동</b>직접 스크롤하면 멈출 때마다 읽습니다</button></div>';
+    $('wAuto').onclick = () => wizMode('auto'); $('wManual').onclick = () => wizMode('manual');
+    $('wAuto').focus();
+    if ($('status').className !== 'warn') setStatus('');   // 창이 아닌 것을 공유했다는 경고는 남김
+  } else if (step === 'auto') {
+    const ready = helperReady();
+    w.innerHTML = '<h2>3. 자동 스캔</h2>' + (wizSaved
+      ? `<p>저장한 곳: <b>${wizSaved}</b>. 실행하면 2초 뒤 스캔이 시작됩니다.</p><p>바탕화면을 여느라 창이 내려가도 괜찮습니다. 게임과 스캐너, 플래너 창이 다시 올라옵니다.</p>` +
+        '<p class="sub">Windows가 "PC 보호"를 띄우면 「추가 정보」 → 「실행」, 권한을 물으면 「예」를 눌러 주세요.</p>'
+      : ready
+      ? '<p>확인 창에 나오는 이름은 <b>BlueArchive 스캔 보조 프로그램</b>입니다. 열리면 2초 뒤 스캔이 시작됩니다.</p>' +
+        '<p class="sub">게임이 관리자 권한이면 Windows 확인창에서 「예」를 눌러 주세요.</p>'
+      : '<p>화면을 대신 내려 주는 보조 프로그램을 <b>바탕화면에 저장</b>합니다.</p>' +
+        '<ol><li>「바탕화면에 다운로드」를 누르고 「저장」</li><li>바탕화면의 <b>scroll_helper.exe</b> 실행 → 2초 뒤 스캔 시작</li></ol>' +
+        '<p class="sub">설치 과정 없는 파일 하나입니다. 다음에 이 페이지에서 바로 켤 수 있도록 Windows에 실행 주소(ba-gift-scan)만 등록합니다.<br>' +
+        'Windows가 "PC 보호"를 띄우면 「추가 정보」 → 「실행」, 권한을 물으면 「예」를 눌러 주세요.</p>') +
+      HELPER_INFO +
+      '<p class="sub">스캔 중에는 마우스를 움직이지 말아 주세요. F10을 누르면 언제든 멈출 수 있습니다.</p><p id="wSave" role="status"></p><p id="wProg"></p>';
+    const quit = ['종료', () => { stopShare(); window.close(); }];   // 12-23 「지금까지 읽은 것으로 끝내기」는 여기서는 첫 화면 1장뿐이라 종료로 바꿈(스캔 진행 중에는 그대로)
+    wizActs(wizSaved ? [['다시 받기', wizSave], quit]
+      : ready ? [['다시 실행', wizLaunch], ['다시 받기', wizSave], quit]
+      : [['바탕화면에 다운로드', wizSave, true], ['이미 다운로드함 → 실행', wizLaunch], quit]);
+  } else if (step === 'scan') {   // 12-23 자동 스캔이 실제로 시작됨(wizProgress가 넘김)
+    w.innerHTML = '<h2>스캔을 진행 중입니다</h2><p class="sub">목록 끝까지 내려가면 플래너 창으로 돌아갑니다.</p><p id="wProg"></p>';
+    wizActs([['지금까지 읽은 것으로 끝내기', () => wizFinish(false, true)]]);
+  } else if (step === 'manual') {
+    w.innerHTML = '<h2>3. 수동 스캔</h2><p>멈출 때마다 자동으로 읽습니다.</p>' +
+      '<p class="sub">앞 화면의 마지막 두 줄쯤이 다음 화면에도 보이게 내리고, 멈춘 뒤 1~2초 기다려 주세요. 맨 끝에서는 커서를 목록 밖으로 빼 주세요.</p><p id="wProg"></p>';
+    wizActs([['스캔 끝내기', () => wizFinish(), true]]);
+  } else if (step === 'none') {
+    w.innerHTML = '<h2 class="full">읽은 선물이 없습니다</h2><p>공유한 창이 BlueArchive가 맞는지도 확인해 주세요.</p>';
+    wizActs([['다시 스캔', wizAgain, true], ['전체 화면 보기', wizFull]]);
+  } else if (step === 'review') {
+    const r = wizCollect();
+    w.innerHTML = '<h2>4. 확인</h2>' + why.map(t => `<p class="warn">${t}</p>`).join('') + '<div class="fix"></div>';
+    for (const i of r.unsure) {
+      const l = document.createElement('label'), c = document.createElement('canvas'), n = document.createElement('input');
+      c.width = i.nc.w; c.height = i.nc.h; c.getContext('2d').putImageData(new ImageData(i.nc.data, i.nc.w, i.nc.h), 0, 0);
+      n.type = 'number'; n.min = 0; n.value = i.count == null ? '' : i.count; n.placeholder = '빼기';
+      n.oninput = () => { wizFixed[i.key] = n.value; };
+      l.append(c, i.name || i.key, n); w.querySelector('.fix').append(l);
+    }
+    const cut = r.other || r.gaps;
+    if (cut) { const p = document.createElement('p'); p.className = 'sub'; p.textContent = diag(); w.append(p); }
+    wizActs([...(wizHalt ? [['다시 스캔', wizAgain, true], ...(r.sure.size + r.unsure.length ? [['읽은 것만 반영', wizSend]] : [])] : [['플래너에 반영', wizSend, true], ['다시 스캔', wizAgain]]), ['전체 화면 보기', wizFull], ...(cut ? [['캡처 저장', saveAll]] : [])]);
+  } else if (step === 'send') {
+    w.innerHTML = '<h2>플래너에 반영하는 중…</h2>';
+  } else if (step === 'done') {
+    w.innerHTML = '<h2>플래너에 반영했습니다</h2>';
+    setTimeout(() => window.close(), 1500);
+  } else if (step === 'fail') {
+    w.innerHTML = '<h2 class="full">플래너에 보내지 못했습니다</h2><p>선물 플래너 탭이 열려 있는지 확인해 주세요.</p>';
+    wizActs([['다시 보내기', wizSend, true], ['전체 화면 보기', wizFull]]);
+  }
+  wizProgress();
+}
+function wizFull() { document.body.classList.toggle('wizfull'); }
+function wizAgain() {
+  document.body.classList.remove('wizfull');
+  if (wizHalt && track) { wizMode('auto'); return; }   // v0.13: 중단해도 공유는 살아 있으므로 바로 다시
+  if (track) stopShare();
+  clearAll(); wizFixed = {}; wizShow('share');
+}
+function wizMode(mode) {
+  clearAll(); wizFixed = {};
+  still = null; lastPollAt = 0; polls = []; waits = []; better = 0; lastShotAt = Date.now();   // 고르는 동안 이미 멈춰 있던 화면도 새로 "멈춤"으로 보고 캡처하게
+  wiz.mode = mode; wizSaved = '';
+  wizShow(mode);
+  if (mode === 'auto' && helperReady()) wizLaunch();
+}
+// 12-23 보조 프로그램을 바탕화면에 저장. 일반 다운로드는 저장 위치를 정할 수 없어서 저장 창을 바탕화면으로 열고, 안 되는 브라우저면 일반 다운로드
+async function wizSave() {
+  const say = (t, warn) => { const p = $('wSave'); if (p) { p.textContent = t; p.className = warn ? 'warn' : ''; } };   // 상태 줄은 캡처할 때마다 지워지므로 카드 안에 표시
+  if (location.protocol === 'file:') { say('파일로 직접 연 페이지에서는 보조 프로그램을 받을 수 없습니다. 웹 주소(http)로 열어 주세요.', true); return; }
+  const next = where => { wizSaved = where; if (wiz.step === 'auto') wizShow('auto'); };   // 받았으면 바로 실행 안내로
+  const plain = why => { const a = document.createElement('a'); a.href = HELPER_URL; a.download = 'scroll_helper.exe'; a.click(); next('다운로드 폴더'); say((why ? `바탕화면에 바로 저장하지 못했습니다(${why.name}: ${why.message}). ` : '') + '다운로드 폴더에 scroll_helper.exe를 받습니다. 받은 파일을 실행해 주세요.', !!why); };
+  if (!window.showSaveFilePicker) return plain();
+  let file;
+  try { file = await showSaveFilePicker({ suggestedName: 'scroll_helper.exe', startIn: 'desktop' }); }
+  catch (e) { if (e.name === 'AbortError') say('저장이 취소되었습니다.', true); else plain(e); return; }
+  try {
+    say('받는 중…');
+    const r = await fetch(HELPER_URL); if (!r.ok) throw new Error(r.status);
+    const out = await file.createWritable(); await out.write(await r.blob()); await out.close();
+    next('바탕화면'); say(`${file.name} 파일을 저장했습니다.`);
+  } catch (e) {
+    try { if (file.remove && !(await file.getFile()).size) await file.remove(); } catch (x) {}   // 저장 창이 만든 빈 파일 치우기
+    plain(e);
+  }
+}
+function wizLaunch() {
+  lastShotAt = Date.now(); if (wiz.step === 'auto') wizTell(helperReady() ? 'auto' : 'launch');
+  const p = $('wSave'); if (p && !helperReady()) { p.className = ''; p.textContent = '실행되지 않으면 바탕화면의 scroll_helper.exe를 직접 실행해 주세요.'; }   // 12-23 exe를 한 번도 실행한 적이 없으면 주소가 등록되지 않아 아무 반응이 없음
+  location.href = HELPER_PROTO;
+}   // 등록 안 된 주소면 브라우저가 무시함(이 페이지는 그대로)
+function wizProgress() {
+  if (wiz.step === 'auto' && shots.length >= 2) { setStatus(''); wizShow('scan'); return; }   // 첫 장은 고르자마자 찍히므로, 화면이 바뀐 두 번째부터 스캔 시작으로 봄
+  const p = $('wProg'); if (!p) return;
+  const r = wizCollect();
+  p.textContent = shots.length ? `읽는 중 — 화면 ${shots.filter(s => s.res && s.res.ok).length}장, 선물 ${r.sure.size + r.unsure.length}종` : '아직 읽은 화면이 없습니다.';
+}
+function wizEnded() {   // 브라우저의 「공유 중지」를 눌렀을 때
+  if (['auto', 'scan', 'manual'].includes(wiz.step)) wizFinish();
+  else if (['look', 'nolist', 'mode'].includes(wiz.step)) wizShow('share');
+}
+// 모든 묶음에서 선물을 하나씩만 모음. 칸이 가장 많은 묶음이 본 목록이고, 나머지(자동 스캔이 필터를 걸기 전 첫 화면 등)는
+// 본 목록에 없거나 불확실할 때만 씀.
+function wizCollect() {
+  const best = new Map(), main = lastGroups.slice().sort((a, b) => b.items.length - a.items.length);
+  const ok = i => i.sure && i.itemSure && i.count != null;
+  main.forEach((g, gi) => g.items.forEach(i => {
+    if (!i.key) return;
+    const cur = best.get(i.key);
+    if (!cur) best.set(i.key, { i, other: gi > 0 });
+    else if (!ok(cur.i) && ok(i)) cur.i = i;
+  }));
+  const sure = new Map(), unsure = [], skipped = [];
+  let other = 0;
+  for (const [k, { i, other: o }] of best) {
+    if (!PLANNER_KEY.test(k)) { skipped.push({ name: i.name || '이름 미확인 선물', count: i.count }); continue; }
+    if (o) other++;
+    if (ok(i)) sure.set(k, i.count); else unsure.push(i);
+  }
+  return { sure, unsure, skipped, other, gaps: main.length ? main[0].gaps.length : 0 };
+}
+// v0.12: 자동 스캔이 목록 끝까지 갔는지. 마지막 화면이 목록이 아니거나(필터 설정 창 등) 스크롤 막대가 맨 아래가 아니면 중간에 멈춘 것. 막대가 없으면(짧은 목록) 끝으로 봄
+function cutShort() {
+  const last = shots[shots.length - 1], r = last && last.res;
+  return !!last && (!r || !r.ok || !!(r.bar && !r.bar.bottom));
+}
+function wizFinish(byQuiet, asked) {   // asked: 사용자가 「지금까지 읽은 것으로 끝내기」를 누름
+  readLast();
+  wizCut = wiz.mode === 'auto' && cutShort(); wizHalt = wizCut && !asked;
+  if (track && !wizHalt) stopShare();   // v0.13: 중단이면 「다시 스캔」을 위해 공유를 유지
+  setStatus('');
+  if (byQuiet || wizHalt) try { localStorage.setItem(HELPER_READY, '1'); } catch (e) {}
+  const r = wizCollect();
+  if (!wizHalt && !r.sure.size && !r.unsure.length) { wizShow('none'); return; }
+  const why = [];
+  if (wizHalt) why.push('스캔이 목록 끝까지 가기 전에 멈췄습니다. 아직 플래너에 반영하지 않았습니다.');
+  if (!wizHalt && (r.other || r.gaps)) why.push('캡처 사이에 이어지지 않는 구간이 있어 빠진 선물이 있을 수 있습니다. 되도록 다시 스캔해 주세요.');
+  if (r.unsure.length) why.push(`${r.unsure.length}종은 확실하지 않습니다. 그림과 수량을 확인하고 틀리면 고쳐 주세요(비우면 반영하지 않음).`);
+  if (why.length) wizShow('review', why); else wizSend();
+}
+function wizSend() {
+  const r = wizCollect(), gifts = Object.fromEntries(r.sure);
+  for (const i of r.unsure) {
+    const v = i.key in wizFixed ? wizFixed[i.key] : i.count;
+    if (v !== '' && v != null && +v >= 0) gifts[i.key] = Math.floor(+v);
+  }
+  document.body.classList.remove('wizfull');
+  if (track) { stopShare(); setStatus(''); }
+  wizShow('send');
+  const t = setTimeout(() => { wizAck = null; wizShow('fail'); }, 3000);
+  // v0.8: 이 창에서 직접 끝낸 경우(수동·확인 뒤 반영) 플래너로 포커스를 넘김. 자동은 게임이 앞에 있어 브라우저가 막으므로 보조 스크립트가 함
+  wizAck = () => { clearTimeout(t); wizAck = null; wizShow('done'); if (document.hasFocus()) try { window.opener.focus(); } catch (e) {} };
+  if (window.opener) window.opener.postMessage({ type: 'ba-gift-scan', gifts, skipped: r.skipped, partial: wizCut }, POST_TO);
+}
+
+$('shareBtn').onclick = startShare;
+$('stopBtn').onclick = stopShare;
+$('snapBtn').onclick = manualSnap;
+$('saveAllBtn').onclick = saveAll;
+$('clearBtn').onclick = clearAll;
+// v0.5: 보조 스크립트 안내 전환(체크 상태 저장 — file://에서 localStorage를 못 쓰는 브라우저도 있어 try)
+{
+  const KEY = 'baScan.helper', chk = $('helperChk');
+  const apply = () => { $('helperGuide').hidden = !chk.checked; };
+  try { chk.checked = localStorage.getItem(KEY) === '1'; } catch (e) {}
+  apply();
+  chk.onchange = () => { apply(); try { localStorage.setItem(KEY, chk.checked ? '1' : '0'); } catch (e) {} };
+}
+$('fileIn').onchange = e => { [...e.target.files].forEach(addImageFile); e.target.value = ''; };
+document.addEventListener('paste', e => {
+  for (const it of e.clipboardData.items) if (it.kind === 'file') addImageFile(it.getAsFile());
+});
+document.addEventListener('dragover', e => e.preventDefault());
+document.addEventListener('drop', e => { e.preventDefault(); [...e.dataTransfer.files].forEach(addImageFile); });
+if (PLANNER) wizStart();
+</script>
+</body>
+</html>

@@ -946,7 +946,8 @@ addEventListener('claude:export', e => {
 // ---------- 선물 스캔 (12/23) ----------
 // 흐름: 「선물 스캔」 → 안내(인벤토리 열기) → 스캐너 창(../inventory_scanner, ?planner=1)에서 화면 공유·자동/수동 스캔 → 결과를 postMessage로 받아 보유 수량에 반영.
 // 화면 공유는 "그 창에서 직접 누른 클릭"이 있어야 열리므로(브라우저 보안) 공유 버튼은 스캐너 창 안에 있다.
-const SCAN_URL = '../inventory_scanner/index.html?planner=1'; // 배포할 때 스캐너를 올린 주소로 바꿀 것(아직 GitHub에 안 올림)
+// 배포본은 같은 저장소의 scanner/(tools/sync_scanner.ps1이 만듦), 내 PC의 bond_planner 폴더에서는 원본 inventory_scanner를 바로 엶
+const SCAN_URL = (/\/bond_planner\//.test(location.pathname) ? '../inventory_scanner/' : 'scanner/') + 'index.html?planner=1';
 const SCAN_SKIP = 'bondPlanner.scanSkip'; // '1' = 버튼을 누르면 안내 없이 바로 스캐너 창(안내는 ? 버튼으로)
 const SCAN_ITEMS = new Map([...GL.sr, ...GL.ssr, ...EXTRA].map(g => [g.key, g.name]));
 let scanWin = null, scanPoll = 0;
@@ -1096,6 +1097,8 @@ const GUIDE_SAY = {
     '스캔 진행 중. 마우스를 움직이지 말아 주십시오. 중단하시려면 F10을 눌러 주십시오.'],
   manual: ['process2', '필터를 「소모품 + 선물」로 바꾸고, 맨 위부터 조금씩 멈추면서 내려 주세요. 다 내리셨으면 「스캔 끝내기」를 눌러 주세요!',
     '필터를 「소모품 + 선물」로 변경한 뒤, 맨 위부터 조금씩 멈추면서 내려 주십시오. 끝까지 내리셨다면 「스캔 끝내기」를 눌러 주십시오.'],
+  stop: ['process1', '어라? 스캔이 중간에 멈췄어요. 왼쪽 창에서 「다시 스캔」을 눌러 주세요!',
+    '스캔이 중간에 중단되었습니다. 왼쪽 창에서 「다시 스캔」을 눌러 주십시오.'],
   review: ['process1', '으음, 헷갈리는 게 있어요. 왼쪽 창에서 확인해 주시겠어요?',
     '확실하지 않은 항목이 있습니다. 왼쪽 창에서 확인을 부탁드립니다.'],
   none: ['process1', '앗, 읽은 선물이 없어요. 아이템 인벤토리를 연 뒤, 왼쪽 창에서 「다시 스캔」을 눌러 주세요!',
@@ -1105,8 +1108,9 @@ const GUIDE_SAY = {
 };
 const byTone = (arona, plana) => sceneTone() === 'plana' ? plana : arona;
 // 완료 화면 대사. kinds 선물 종 수, box 선택 상자 수(안 읽혔으면 null), lost 스캔에 안 보인 선물 종 수, changed 바뀐 수량이 있는지
-function doneSay(kinds, box, lost, changed) {
+function doneSay(kinds, box, lost, changed, partial) {
   const what = box == null ? `선물 ${kinds}종` : `선물 ${kinds}종과 선물 선택 상자 ${box}개`;
+  if (partial) return byTone(`중간까지 읽은 ${what}만 반영했어요. 나머지는 그대로예요!`, `중간까지 읽은 ${what}만 반영했습니다. 나머지 수량은 그대로입니다.`);
   return byTone(
     `스캔 완료! ${what}${box == null ? '을' : '를'} 반영했어요. ` + (lost ? `안 보인 선물이 ${lost}종 있어요. 다 쓰신 거면 「0으로 바꾸기」를 눌러 주세요!`
       : (changed ? '' : '바뀐 수량은 없어요. ') + '수고하셨어요, 선생님!'),
@@ -1212,7 +1216,9 @@ function doneShow(r) {
   if (from) d.querySelector('.ch').animate([{ left: from }, { left: '50%' }], { duration: 450, easing: 'cubic-bezier(.2,.7,.2,1)' }); // 오른쪽(스캔 중 안내) → 가운데
   say(r.text);
 }
-addEventListener('message', e => { if (e.data && e.data.type === 'ba-gift-scan-step' && e.source === scanWin) guideSay(e.data.step); });
+// 12/23: 스캐너가 보낸 것인지. 웹에서는 같은 사이트의 창만, file://은 출처가 "null"이라 내가 연 창만. 보낸 창이 없는 메시지는 거부(scanWin도 null이면 통과되던 빈틈)
+const fromScanner = e => !!e.source && (location.protocol === 'file:' ? e.source === scanWin : e.origin === location.origin);
+addEventListener('message', e => { if (e.data && e.data.type === 'ba-gift-scan-step' && fromScanner(e) && e.source === scanWin) guideSay(e.data.step); });
 function scanIntro() { $('scanDlg').close(); sceneShow('start', byTone('선생님, 선물 스캔을 시작할게요! 제가 차근차근 안내해 드릴게요.', '선물 스캔을 시작합니다. 선생님, 안내에 따라 주십시오.'), scanOpen); }
 function scanGuide() {
   scenePreload('start');
@@ -1251,10 +1257,11 @@ function scanApply(d) {
   }
   put();
   // 스캔에 안 나온 선물: 다 써서 목록에 없는 것인지, 스캔이 중간에 끊긴 것인지 구분할 수 없어 함부로 0으로 바꾸지 않고 물어봄
-  const gone = [...SCAN_ITEMS].filter(([k]) => !(k in d.gifts)), had = gone.filter(([k]) => before[k] > 0);
+  // 12/23: 중간에 멈춘 스캔(partial)이면 안 보인 선물은 아직 안 읽은 것이므로 0으로 바꿀지 묻지 않음
+  const gone = d.partial ? [] : [...SCAN_ITEMS].filter(([k]) => !(k in d.gifts)), had = gone.filter(([k]) => before[k] > 0);
   const extra = (Array.isArray(d.skipped) ? d.skipped : []).map(s => `${esc(s.name)} ×${esc(s.count == null ? '?' : s.count)}`);
   doneShow({
-    text: doneSay(kinds, Number.isInteger(d.gifts.box) ? d.gifts.box : null, had.length, diff.length > 0),
+    text: doneSay(kinds, Number.isInteger(d.gifts.box) ? d.gifts.box : null, had.length, diff.length > 0, !!d.partial),
     panel: (had.length ? `<div><h3>스캔에 안 보인 선물 ${had.length}종</h3><p><button type="button" class="go zero">0으로 바꾸기</button></p><ul>${had.map(([k, n]) => `<li>${esc(n)} ${before[k]}</li>`).join('')}</ul></div>` : '') +
       (diff.length ? `<h3>바뀐 수량 ${diff.length}종</h3><ul>${diff.map(t => `<li>${t}</li>`).join('')}</ul>` : '') +
       (!had.length && gone.length ? `<p class="small">스캔에 안 보인 선물: ${gone.map(([, n]) => esc(n)).join(', ')}</p>` : '') +
@@ -1269,7 +1276,7 @@ addEventListener('message', e => {
   const d = e.data;
   if (!d || d.type !== 'ba-gift-scan' || !d.gifts || typeof d.gifts !== 'object') return;
   // 내가 연 스캐너 창, 또는 (스캔 중 플래너를 새로고침한 경우) 같은 사이트의 창에서 온 것만 받음
-  if (e.source !== scanWin && e.origin !== location.origin) return;
+  if (!fromScanner(e)) return;
   scanStop();
   scanApply(d);
   e.source.postMessage({ type: 'ba-gift-scan-ok' }, '*');

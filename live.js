@@ -17,9 +17,10 @@
   const BUILTIN = D.chars;
   D.from = { kind: 'builtin', built: BUILT };
 
+  // 12/23: 번호(i)는 이미지 주소로 태그에 들어가므로 정수만 받음(SchaleDB 응답이나 저장값이 변조돼 글자가 들어오면 페이지에서 코드가 실행될 수 있었음)
   // 검사: 학생 수가 내장본보다 크게 줄지 않았고, 모든 학생이 스탯 7구간·선물 칸 수를 갖춤
   function ok(chars) {
-    return Array.isArray(chars) && chars.length >= BUILTIN.length - 5 && chars.every(c => c && c.n && c.i && c.st &&
+    return Array.isArray(chars) && chars.length >= BUILTIN.length - 5 && chars.every(c => c && c.n && Number.isInteger(c.i) && c.i > 0 && c.st &&
       Object.keys(c.st).length && Object.values(c.st).every(a => Array.isArray(a) && a.length === 7 && a.every(Number.isFinite)) &&
       Array.isArray(c.sr) && c.sr.length === D.sr.length && Array.isArray(c.ssr) && c.ssr.length === D.ssr.length);
   }

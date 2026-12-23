@@ -7,5 +7,6 @@
 !/worker.js
 !/images/
 !/sounds/
+!/scanner/
 !/.gitignore
 !/.gitattributes
