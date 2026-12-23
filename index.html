@@ -268,6 +268,8 @@ header::before{content:"";position:absolute;inset:0;background:var(--tri-hd,none
 .skins .tone-heart:hover img{filter:brightness(1.12) drop-shadow(0 0 6px rgba(255,255,255,.95))}
 /* 12/23 선물 스캔(인벤토리 스캐너 연결): 버튼 + 안내·결과 창 */
 .scanbtns{display:inline-flex}
+/* 12/23 사용자 요청: 스캔 기능에만 베타 표시(버튼·안내 창). 떼려면 class="beta" 두 곳과 안내 문장을 지울 것 */
+.beta{display:inline-block;margin-left:6px;padding:2px 6px;border-radius:99px;background:#c9455e;color:#fff;font-size:11px;font-weight:700;line-height:1.3;vertical-align:1px}
 .scanbtns button:first-child{border-radius:8px 0 0 8px}
 .scanbtns button+button{border-radius:0 8px 8px 0;margin-left:-1.5px;padding:8px 12px;color:var(--soft)}
 #scanDlg{width:min(460px,calc(100vw - 32px));max-height:calc(100vh - 48px);padding:22px 24px;border:1.5px solid var(--line);border-radius:14px;background:var(--card);color:var(--ink);line-height:1.6}
@@ -335,7 +337,7 @@ header::before{content:"";position:absolute;inset:0;background:var(--tri-hd,none
       <div class="row filter" role="group" aria-label="선물 보기">
         <button data-f="all" aria-pressed="true">전체</button>
         <button data-f="have" aria-pressed="false">보유 중</button>
-        <span class="scanbtns" id="scanBtns" hidden><button id="scan" type="button">선물 스캔</button><button id="scanHelp" type="button" aria-label="선물 스캔 안내 보기" title="선물 스캔 안내"><span class="qi" aria-hidden="true">?</span></button></span>
+        <span class="scanbtns" id="scanBtns" hidden><button id="scan" type="button">선물 스캔<span class="beta">베타</span></button><button id="scanHelp" type="button" aria-label="선물 스캔 안내 보기" title="선물 스캔 안내"><span class="qi" aria-hidden="true">?</span></button></span>
         <button id="clear" class="ringbtn" type="button"><span class="lbl">수량 모두 지우기</span><svg class="ring" viewBox="0 0 20 20" aria-hidden="true"><circle class="trk" cx="10" cy="10" r="8"/><circle class="arc" cx="10" cy="10" r="8"/></svg></button>
       </div>
       <div id="giftArea"></div>
@@ -1222,8 +1224,9 @@ addEventListener('message', e => { if (e.data && e.data.type === 'ba-gift-scan-s
 function scanIntro() { $('scanDlg').close(); sceneShow('start', byTone('선생님, 선물 스캔을 시작할게요! 제가 차근차근 안내해 드릴게요.', '선물 스캔을 시작합니다. 선생님, 안내에 따라 주십시오.'), scanOpen); }
 function scanGuide() {
   scenePreload('start');
-  scanDlg('선물 스캔', `<p>게임에서 <b>아이템 인벤토리</b>를 열어 주세요.</p>
-    <p class="small">열어 둔 채로 「다음」을 누르면 안내가 시작되고 스캐너 창이 뜹니다. 거기서 게임 창을 공유하면 선물 수량을 읽어 여기에 채워 넣습니다.</p>`,
+  scanDlg('선물 스캔<span class="beta">베타</span>', `<p>게임에서 <b>아이템 인벤토리</b>를 열어 주세요.</p>
+    <p class="small">열어 둔 채로 「다음」을 누르면 안내가 시작되고 스캐너 창이 뜹니다. 거기서 게임 창을 공유하면 선물 수량을 읽어 여기에 채워 넣습니다.</p>
+    <p class="small">아직 시험 중인 기능입니다. 반영된 수량을 한 번 확인해 주세요.</p>`,
     [['취소'], ['다음', scanIntro, true]]);
   const l = document.createElement('label');
   l.innerHTML = `<input type="checkbox"${scanSkip() ? ' checked' : ''}> 다음부터 바로 스캔`;
