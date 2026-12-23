@@ -1273,7 +1273,9 @@ addEventListener('message', e => {
   scanApply(d);
   e.source.postMessage({ type: 'ba-gift-scan-ok' }, '*');
 });
-$('scan').addEventListener('click', () => scanRoom(scanSkip() ? scanOpen : scanGuide));
+// 「다음부터 바로 스캔」이면 시작 대사(sceneShow)를 건너뛰므로 효과음만 여기서 재생
+const scanNow = () => { new Audio(SE_START).play().catch(() => {}); scanOpen(); };
+$('scan').addEventListener('click', () => scanRoom(scanSkip() ? scanNow : scanGuide));
 $('scanHelp').addEventListener('click', () => scanRoom(scanGuide));
 
 const H = window.claude && window.claude.hot;
