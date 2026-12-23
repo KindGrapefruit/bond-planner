@@ -743,7 +743,8 @@ function run() {
   const snap = { stus: JSON.parse(JSON.stringify(state.stus)) };
   $('run').disabled = true; $('status').textContent = '계산 중…';
   // 12/20: 결과는 전환 이펙트가 화면을 덮은 사이에 그리고 바로 이동(덮지 못하면 예전처럼 부드럽게 스크롤)
-  const done = res => { $('run').disabled = false; $('status').textContent = ''; state.result = Object.assign({ res }, snap); triTransition(covered => { render(); $('out').scrollIntoView({ behavior: covered ? 'instant' : 'smooth', block: 'start' }); }); };
+  // 12/23(사용자 요청): 계산이 끝나면 효과음(스캔 시작과 같은 소리). 전환 이펙트와 동시에 재생, 소리가 막혀도 결과는 그대로 표시
+  const done = res => { new Audio(SE_START).play().catch(() => {}); $('run').disabled = false; $('status').textContent = ''; state.result = Object.assign({ res }, snap); triTransition(covered => { render(); $('out').scrollIntoView({ behavior: covered ? 'instant' : 'smooth', block: 'start' }); }); };
   try {
     if (worker) worker.terminate();
     worker = new Worker('worker.js');
@@ -1000,7 +1001,7 @@ function scanDlg(title, body, acts) { // acts: [글자, 누르면 할 일(없으
 // 누르면(또는 Enter·Space) 대사가 끝까지 나오고, 한 번 더 누르면 다음. Esc = 취소.
 const SCENE_WHO = { arona: ['아로나', '-51.6%', '825/1200', '63% 8.3%'], plana: ['프라나', '-53.7%', '939/1200', '61.7% 9.9%'] }; // 이름, 몸 중심이 화면 가운데 오게 하는 이동량(그림 폭 기준), 그림 비율, 헤일로 중심
 const SCENE_CPS = 45; // 대사가 1초에 나오는 글자 수
-const SE_START = 'sounds/SE_Confirm_01.wav', SE_DONE = 'sounds/SFX_Emoticon_Motion_Exclaim.wav'; // 시작(「다음」), 스캔 완료
+const SE_START = 'sounds/SE_Confirm_01.wav', SE_DONE = 'sounds/SFX_Emoticon_Motion_Exclaim.wav'; // 시작(「다음」)·계산 완료, 스캔 완료
 // 하나를 되감아 다시 쓰면(currentTime = 0) 서버에 따라 두 번째부터 소리가 안 날 수 있어서 매번 새로 만들어 재생
 const seKeep = [SE_START, SE_DONE].map(src => { const a = new Audio(src); a.preload = 'auto'; return a; }); // 미리 받아 두기
 const sceneTone = () => document.documentElement.dataset.tone === 'plana' ? 'plana' : 'arona';
