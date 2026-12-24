@@ -13,6 +13,7 @@
      자동 = 보조 스크립트 v0.26(관리자 권한은 게임이 관리자 권한일 때만 요청). 웹은 exe를 직접 못 켜므로 exe가 첫 실행 때 등록한 주소(ba-gift-scan://)로 부름. -->
 <!-- v0.11: 결과·단계를 같은 사이트의 플래너에만 보냄(POST_TO, 다른 사이트가 이 페이지를 열어도 수량을 못 받게). 보조 프로그램 SHA-256과 완전히 지우는 방법 안내(HELPER_INFO). -->
 <!-- v0.12: 자동 스캔이 중간에 멈췄을 때(F10·Ctrl+F10·공유 중지) 7초 뒤 "스캔 완료"로 플래너에 보내던 문제 — 마지막 화면의 스크롤 막대가 맨 아래가 아니면 중단으로 보고 확인 화면(cutShort). -->
+<!-- v0.14: 「아이템」 제목이 왼쪽으로 옮겨진 화면도 알아봄(scan.js v0.10). -->
 <!-- v0.13: 자동 스캔 중 이 창이 선택되면 바로 중단으로 처리(게임이 앞에 없으면 보조 프로그램은 멈춤. v0.26은 F10·Ctrl+F10 때 이 창을 앞으로 가져옴). 중단해도 공유는 유지해 「다시 스캔」 한 번으로 다시 시작.
      읽은 화면이 3장보다 적을 때 중단하면 계속 "진행 중"이던 것도 20초 뒤 중단으로(HALT_MS). -->
 <!-- v0.7: 화면 확인을 0.5초(게임 뒤에 가려지면 Chrome이 1초로 늦춤) → 0.2초 Worker 타이머로. 멈춤 판정도 "직전 표본과 비교 2번" →
@@ -130,7 +131,7 @@
 </head>
 <body>
 <header>
-  <h1><img id="halo" src="images/halo_a1.png" alt="">BlueArchive 인벤토리 스캐너 <small>시험판 v0.13 · 선물 종류·수량 인식</small></h1>
+  <h1><img id="halo" src="images/halo_a1.png" alt="">BlueArchive 인벤토리 스캐너 <small>시험판 v0.14 · 선물 종류·수량 인식</small></h1>
   <section id="guide" aria-label="안내"><div class="in"><div class="ch"><img class="bd" alt=""><img class="hl" alt=""></div><div class="say"><div class="nm"></div><p class="tx" role="status"></p></div></div></section>
   <section id="wiz" hidden></section>
   <div class="bar">

@@ -14,6 +14,7 @@
 //   이미 그 선물로 판정된 칸을 "확실"로 올리기만 하고, 새로 선물로 판정하지는 않음.
 // v0.6: 위가 잘린 행이 패널 경계에서 1px 떨어져 "온전한 행"으로 잡히면 칸 높이·행 간격이 통째로 틀리던 문제(실사용 16:9, 간격 153.7 → 115.3,
 //   화면 하나가 앞뒤와 안 이어짐). 칸 높이를 목록 폭에서 짐작해(폭 / 5.68) 비슷한 행만 기준으로 씀.
+// v0.10: 「아이템」 제목이 왼쪽으로 옮겨진 화면(12-24 사용자 화면, 폭 800 기준 약 9px)을 아이템 화면이 아니라고 하던 문제 — 제목을 찾는 가로 범위를 62~116 → 44~120으로.
 // v0.9: 위가 거의 다 잘려 등급 띠가 한 줄만 남은 행에서, 패널 경계와 섞인 색을 회색으로 읽어 앞뒤 캡처가 안 이어지던 문제 — 띠가 세 줄 이상 보일 때만 등급을 정함(cellTier).
 //   아래가 잘린 칸의 그림을 다른 선물로 잘못 읽어도 연결을 끊지 않음(rowKeyMatch, 맞을 때만 근거로 셈).
 // v0.8: 아이템 화면인지 왼쪽 위 「아이템」 제목으로 확인(titleSeen) — 공유한 창이 맞는지 스캔 전에 검사.
@@ -190,7 +191,7 @@ function detectGrid(img) {
 //   틀(48×18, 0~z = 0~255, 캡처 3장 평균)과 상관을 구함. 캡처 68장(4:3·16:9, 필터 창에 가려 어두운 것 포함) 0.88~0.96,
 //   학생 목록 0.31, 게임이 아닌 화면 246장 최고 0.34, 비슷한 글꼴로 그린 다른 메뉴 이름(장비·이벤트 등) 최고 0.45.
 //   한국어 판에서만 맞음. img는 위쪽 폭 × 0.08만 있어도 됨.
-const TITLE_MIN = 0.70, TITLE_W = 48, TITLE_H = 18, TITLE_X = 62, TITLE_SW = 54, TITLE_SH = 64;
+const TITLE_MIN = 0.70, TITLE_W = 48, TITLE_H = 18, TITLE_X = 44, TITLE_SW = 76, TITLE_SH = 64;
 const TITLE_T = Float32Array.from("yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyxwxyyyyyyyyyyyyywwyxxxxxxxyxuvxuuxyyyyyyvsruxyywidnyyyywsruxyyysfftleeeeenypcitedsyyyywkbaacjtyve9myyxlcaabhsxyrbbsh9chhhqyoahtcbsyyyxk9ahke9ivve9myyl9agkd9ftzrbbsh9lxxxvme9htcbsyyytdalxyobarve9myvc9ixyrc9nyrbbsh9ceegrca9htcbsyyypbcuyyvd9lve9mxq9asyyyh9hyrbbsh9beegvrlahtcbsyyynbdwyyxd9jve9bbb9buyyyk9fyrbbsh9kwxwvvoahtcbsyyyocctyywc9lve9add9aryyyh9hyrbbsj9beddbjoahtcbsyyyse9lwyp9arwe9kvtd9jwysb9nyrbbttifefgjqoahtcbsyyyxjaahhb9hxwe9myyma9ghb9evzrbbtyyyyxyyytnqvoowyyyyvkc99biwywe9myywkc99afvyyrbbtyyxniiiiiiiiinxyyyyyxtppsyyywe9myyyxuqpswyyyrbbtyywe999999999cuyyyyyyyyyyyyywe9myyyyyyyyyyyzrbbtzywe9jrrrrrk9cuyyyyyyyyyyyyzwe9myyyyyyyyyyyyrbbtzzwe9nzzzzyn9dvzyyyyyyyyyzzzwfboyyyyyyyyyyyzrcduzzwe9goooooh9evzyyyyyyyyyyyyytsxyzzzzzzzzzzzwstyzzxh999999999fwzyyyyyyyyyzzyzzzzzzzzzzzzzzzzzzzzzzywqnnnnnnnntyz", c => parseInt(c, 36));
 function titleSeen(img) {
   const { width: w, height: h, data: d } = img, k = w / 800, s = new Float32Array(TITLE_SW * TITLE_SH).fill(255), n = TITLE_W * TITLE_H;
