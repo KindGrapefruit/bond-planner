@@ -373,7 +373,7 @@ header::before{content:"";position:absolute;inset:0;background:var(--tri-hd,none
   --h1:light-dark(#8f95f5,#2e2a78);--h2:light-dark(#8a7ee8,#3b2d7a);--h3:light-dark(#c38be3,#5a2f72);--nl:light-dark(#e8e3f7,#2a2454);--nb:light-dark(#cbc4ef,#463d80)}
 .skins{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:var(--f13);margin-top:4px}
 .skins span{opacity:.85;margin-inline-end:2px}
-.skins>span{font-size:var(--f15)} /* 12/27: "테마" 글자 13 → 15px(사용자 요청) */
+.skins>span{font-family:var(--fn),"Noto Sans KR",sans-serif;font-size:calc(var(--f16) + 3px)} /* 12/27(사용자 요청): "테마" 글자 Medium, PC 17.5 → 21.5px·휴대폰 15 → 19px */
 .skins button{min-height:32px;padding:2px 12px;border-radius:99px;font-size:var(--f135);background:rgba(255,255,255,.16);border:1.5px solid rgba(255,255,255,.55);color:#fff}
 .skins button[aria-pressed=true]{background:#fff;color:#0d2340;border-color:#fff;font-weight:700}
 /* 12/20 4차(사용자 요청): 우상단 큰 헤일로를 없애고 테마 버튼을 각 헤일로(Arona a1·Plana p1)로. 이미지는 그림이 가운데 절반쯤이라 버튼(40px)의 2배로 놓고 넘치게 함.
