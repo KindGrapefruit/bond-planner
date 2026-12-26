@@ -11,12 +11,13 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
 <style>
-/* 12/27(사용자 요청): 글꼴 전체를 인게임 폰트인 경기천년제목 M으로(경기도 배포, 무료·웹 사용 가능). 없는 글자와 받는 동안은 Noto Sans KR.
-   굵기가 하나뿐이라 100~900 전부를 이 파일로 지정 → 브라우저가 억지로 두껍게 그려 뭉치는 것을 막음 */
-@font-face{font-family:"GyeonggiTitle";src:url(https://cdn.jsdelivr.net/gh/projectnoonnu/noonfonts_one@1.0/GyeonggiTitleM.woff) format("woff");font-weight:100 900;font-display:swap}
+/* 12/27(사용자 결정): 글꼴 = 인게임 폰트 경기천년제목(경기도 배포, 무료·웹 사용 가능). 학생 이름만 Medium(--fn), 나머지는 모두 Light(--ff) — 작은 글자는 획이 얇아야 QHD 100%에서 덜 뭉개짐.
+   없는 글자와 받는 동안은 Noto Sans KR. 파일마다 굵기 100~900을 모두 맡겨 브라우저가 억지로 두껍게 그리지 않게 함. 주소는 저장소가 바뀌어도 그대로이도록 커밋 번호로 고정 */
+@font-face{font-family:"GyeonggiL";src:url(https://cdn.jsdelivr.net/gh/fonts-archive/GyeonggiTitle@03e104d5419c95bd3702ce9db29d6f6a1a97d3c4/GyeonggiTitle-Light.woff2) format("woff2");font-weight:100 900;font-display:swap}
+@font-face{font-family:"GyeonggiM";src:url(https://cdn.jsdelivr.net/gh/fonts-archive/GyeonggiTitle@03e104d5419c95bd3702ce9db29d6f6a1a97d3c4/GyeonggiTitle-Medium.woff2) format("woff2");font-weight:100 900;font-display:swap}
 /* 12/27(사용자 선택 A): 경기천년제목은 획이 굵어 QHD 100%에서 작은 글자가 뭉개짐 → PC는 16.5~18.5px로(15~16px로도 조금 거칠어 한 단계 더 키움), 휴대폰(600px 이하)은 화면이 촘촘하고 좁아 예전 크기.
    변수 이름의 숫자 = 예전 크기(--f125 = 12.5px). 새 글자는 이 변수로 넣을 것. --pw = 우선·보류 버튼 폭 */
-:root{--ff:"GyeonggiTitle";--f12:16.5px;--f125:16.5px;--f13:16.5px;--f135:16.5px;--f14:17.5px;--f145:17.5px;--f15:17.5px;--f16:18.5px;--pw:51px;--sw:110px;--rw:68px}
+:root{--ff:"GyeonggiL";--fn:"GyeonggiM";--f12:16.5px;--f125:16.5px;--f13:16.5px;--f135:16.5px;--f14:17.5px;--f145:17.5px;--f15:17.5px;--f16:18.5px;--pw:51px;--sw:110px;--rw:68px}
 @media(max-width:600px){:root{--f12:12px;--f125:12.5px;--f13:13px;--f135:13.5px;--f14:14px;--f145:14.5px;--f15:15px;--f16:16px;--pw:46px;--sw:106px;--rw:60px}}
 /* 12/26(사용자 요청): 기기가 다크 모드여도 항상 밝게(PC·모바일 같은 테마). only = 휴대폰 브라우저의 자동 어둡게도 막음. light-dark()의 어두운 값은 안 쓰지만 남김 */
 :root{color-scheme:only light;
@@ -264,6 +265,7 @@ section>h2>.fold,section>h2>.lvsel{align-self:center}
 #prefTip .tiles .k-ssr{background-image:url(images/card_ssr.png)}
 #prefTip .tiles img{width:52px;height:42px;object-fit:contain}
 #prefTip .none{margin:12px 4px 4px;font-size:var(--f14)}
+.stu .who b,.rc .who b,#prefTip .ttl small,#hits button{font-family:var(--fn),"Noto Sans KR",sans-serif} /* 학생 이름만 Medium */
 .ico{width:28px;height:22px;object-fit:contain;vertical-align:middle;margin-inline-end:4px}
 .g .p{display:flex;flex-wrap:wrap;gap:3px}
 .chip{font-size:var(--f125);padding:1px 7px;border-radius:99px;background:var(--line);white-space:nowrap}
