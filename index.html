@@ -9,16 +9,23 @@
 <link rel="apple-touch-icon" href="images/apple-touch-icon.png">
 <meta name="claude:search" content="블루 아카이브 인연 보너스 스탯용 선물 배분 계산기입니다. 여러 학생을 고르고 보유 선물 수량을 넣으면, 일반·고급 선물과 꽃다발을 누구에게 몇 개 줄지, 선물 XP 효율을 먼저 보고 XP가 같으면 학생별로 고른 스탯이 더 오르는 쪽으로 계산합니다. 학생별 랭크 변화, 선물 목록, 선호가 겹치는 선물 배분을 파란 띠 머리말 아래 카드와 표로 보여 줍니다.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Gothic+A1:wght@500;700;800&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
 <style>
+/* 12/27(사용자 요청): 글꼴 전체를 인게임 폰트인 경기천년제목 M으로(경기도 배포, 무료·웹 사용 가능). 없는 글자와 받는 동안은 Noto Sans KR.
+   굵기가 하나뿐이라 100~900 전부를 이 파일로 지정 → 브라우저가 억지로 두껍게 그려 뭉치는 것을 막음 */
+@font-face{font-family:"GyeonggiTitle";src:url(https://cdn.jsdelivr.net/gh/projectnoonnu/noonfonts_one@1.0/GyeonggiTitleM.woff) format("woff");font-weight:100 900;font-display:swap}
+/* 12/27(사용자 선택 A): 경기천년제목은 획이 굵어 QHD 100%에서 작은 글자가 뭉개짐 → PC는 16.5~18.5px로(15~16px로도 조금 거칠어 한 단계 더 키움), 휴대폰(600px 이하)은 화면이 촘촘하고 좁아 예전 크기.
+   변수 이름의 숫자 = 예전 크기(--f125 = 12.5px). 새 글자는 이 변수로 넣을 것. --pw = 우선·보류 버튼 폭 */
+:root{--ff:"GyeonggiTitle";--f12:16.5px;--f125:16.5px;--f13:16.5px;--f135:16.5px;--f14:17.5px;--f145:17.5px;--f15:17.5px;--f16:18.5px;--pw:51px;--sw:110px;--rw:68px}
+@media(max-width:600px){:root{--f12:12px;--f125:12.5px;--f13:13px;--f135:13.5px;--f14:14px;--f145:14.5px;--f15:15px;--f16:16px;--pw:46px;--sw:106px;--rw:60px}}
 /* 12/26(사용자 요청): 기기가 다크 모드여도 항상 밝게(PC·모바일 같은 테마). only = 휴대폰 브라우저의 자동 어둡게도 막음. light-dark()의 어두운 값은 안 쓰지만 남김 */
 :root{color-scheme:only light;
   --bg:light-dark(#ffffff,#0a1a2e);--ink:light-dark(#0d2340,#e6f0ff);--soft:light-dark(#5a6b82,#9fb3cc);
   --blue:#1a8cff;--blue-d:light-dark(#0b5fc0,#5fb0ff);--band:light-dark(#1a8cff,#0f3d73);
   --halo:#ffd43b;--pink:#ff4f8b;--line:light-dark(#dbe6f3,#21395a);--card:light-dark(#f5f9ff,#10243d);--field:light-dark(#ffffff,#0c1e34)}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Noto Sans KR",system-ui,sans-serif;overflow-x:clip}
-h1,h2,h3{font-family:"Gothic A1","Noto Sans KR",sans-serif;line-height:1.1;margin:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:var(--f16)/1.55 var(--ff),"Noto Sans KR",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:var(--ff),"Noto Sans KR",sans-serif;line-height:1.1;margin:0}
 .wrap{max-width:1560px;margin:0 auto;padding:0 16px} /* 12/19: 1240 → 1560 (학생 한 줄 행에서 이름이 잘리지 않게 좌우 폭을 더 씀) */
 header{background:var(--band);color:#fff;padding:28px 0 26px;position:relative;overflow:hidden}
 header .wrap{position:relative;display:grid;gap:10px}
@@ -43,7 +50,7 @@ header a{color:#fff}
 @media(max-width:600px){.halo{width:340px;height:340px;margin-top:-170px;right:-80px;opacity:.8}.halo.heart{width:270px;height:270px;margin-top:-135px;right:-50px}}
 /* 12/26 헤일로 LP + BGM(bgm.js): 헤일로를 LP판처럼 돌리며 BGM 재생. WebGL2를 못 쓰면 .lp가 안 붙어 위의 이미지 헤일로가 그대로 나옴.
    제목과 겹치지 않게: 넓은 화면은 오른쪽, 840px 이하는 제목 아래(테마 버튼 오른쪽)로 내리고 머리말을 그만큼 늘림 */
-.halo.lp{right:40px;top:14px;width:180px;height:auto;margin:0;opacity:1;z-index:1;color:#fff;touch-action:pan-y;user-select:none;-webkit-user-select:none;--fs:13px}
+.halo.lp{right:40px;top:14px;width:180px;height:auto;margin:0;opacity:1;z-index:1;color:#fff;touch-action:pan-y;user-select:none;-webkit-user-select:none;--fs:var(--f13)}
 .halo.lp .hb{display:none}
 .lp canvas{display:block;width:100%;aspect-ratio:2/1;will-change:transform}
 .lp .names span{position:absolute;left:0;top:0;white-space:nowrap;font-weight:700;font-size:var(--fs);line-height:1;text-shadow:0 1px 6px rgba(10,50,110,.55);will-change:transform}
@@ -68,13 +75,13 @@ header a{color:#fff}
 header:has(.halo.lp)::before,header:has(.halo.lp) .eggbg.hd i{--lm:radial-gradient(ellipse 300px 185px at calc(100% - 130px) 66px,transparent 42%,#000 100%);-webkit-mask:var(--lm);mask:var(--lm)}
 @media(max-width:840px){header:has(.halo.lp)::before,header:has(.halo.lp) .eggbg.hd i{--lm:radial-gradient(ellipse 200px 125px at calc(100% - 110px) calc(100% - 91px),transparent 42%,#000 100%)}}
 .top{display:flex;flex-wrap:wrap;gap:12px;align-items:end;margin-top:6px}
-.top label{display:grid;gap:4px;font-size:14px}
+.top label{display:grid;gap:4px;font-size:var(--f14)}
 main{display:grid;gap:28px}
 /* 12/19: main은 class="wrap"이라 .wrap{padding:0 16px}가 main{padding}을 덮어써 위아래 여백이 0이었음(파란 배너와 "학생/보유 선물" 제목이 붙고, 맨 아래 겹침 표 버튼이 하단 바 선에 닿음) → 선택자를 main.wrap으로 올려 위아래 여백을 줌 */
 main.wrap{padding-top:32px;padding-bottom:72px}
 section>h2{font-size:24px;margin-bottom:12px;display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}
-section>h2 small{font:400 14px "Noto Sans KR",sans-serif;color:var(--soft)}
-input,select,button{font:inherit;font-size:16px;color:inherit}
+section>h2 small{font:400 var(--f14) var(--ff),"Noto Sans KR",sans-serif;color:var(--soft)}
+input,select,button{font:inherit;font-size:var(--f16);color:inherit}
 input,select{background:var(--field);border:1.5px solid var(--line);border-radius:8px;padding:8px 10px;min-height:44px}
 header select,header input{color:var(--ink)}
 input:focus-visible,select:focus-visible,button:focus-visible{outline:3px solid var(--halo);outline-offset:1px}
@@ -88,12 +95,12 @@ button.go:disabled{opacity:.6;cursor:wait}
 .qrow{display:flex;gap:8px;align-items:center}
 #q{flex:1 1 0;min-width:0;text-overflow:ellipsis}#q::placeholder{text-overflow:ellipsis}
 .sortsel{display:inline-flex;flex:none}
-.sortsel button{min-height:34px;padding:2px 12px;font:600 14px "Noto Sans KR",sans-serif;white-space:nowrap}
+.sortsel button{min-height:34px;padding:2px 12px;font:600 var(--f14) var(--ff),"Noto Sans KR",sans-serif;white-space:nowrap}
 .sortsel button:first-child{border-radius:99px 0 0 99px}.sortsel button:last-child{border-radius:0 99px 99px 0;margin-left:-1.5px}
 .sortsel button[aria-pressed=true]{background:var(--blue);border-color:var(--blue);color:#fff}
 #hits{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
-#hits button{min-height:38px;padding:4px 10px;font-size:15px}
-#hits>.small{font-size:15px} /* 12/27: 검색 안내 문구 13 → 15px(사용자 요청) */
+#hits button{min-height:38px;padding:4px 10px;font-size:var(--f15)}
+#hits>.small{font-size:var(--f15)} /* 12/27: 검색 안내 문구 13 → 15px(사용자 요청) */
 /* 12/27(사용자 요청): 검색창 아래 안내 옆의 원형 초상화(talk). 그림 = 스캔 안내의 전신 그림에서 얼굴만 자른 images/char/face_*.png */
 /*   52px + 흰 테두리(사용자 결정). 학생 초상화 크기(36·26px)로 줄이면 표정이 안 보였음. 결과 칸에도 넣어 봤다가 뺌 */
 .talk{display:flex;align-items:center;gap:12px}
@@ -105,19 +112,19 @@ button.go:disabled{opacity:.6;cursor:wait}
 .stu b{font-size:17px;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .stu .who>div{min-width:0}
 .stu .meta{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.stu .meta{font-size:13px;color:var(--soft)}
+.stu .meta{font-size:var(--f13);color:var(--soft)}
 .stu .f{display:flex;flex-wrap:wrap;gap:8px;grid-column:1/-1}
-.stu .f label{display:grid;gap:2px;font-size:13px;color:var(--soft)}
+.stu .f label{display:grid;gap:2px;font-size:var(--f13);color:var(--soft)}
 .stu .f input{width:84px}.stu .f select{width:160px}
 /* 삭제(12/26 전 이름: 빼기): 성급 알약(높이 42)과 같은 높이·같은 줄 가운데, 테두리를 진하게 */
-.stu .x{align-self:center;min-height:42px;padding:0 11px;border-radius:99px;border:1.5px solid light-dark(#9aaec7,#4a6587);background:var(--field);color:var(--ink);font-size:15px;font-weight:500}
+.stu .x{align-self:center;min-height:42px;padding:0 11px;border-radius:99px;border:1.5px solid light-dark(#9aaec7,#4a6587);background:var(--field);color:var(--ink);font-size:var(--f15);font-weight:500}
 .stu .x:hover{border-color:var(--pink);color:var(--pink)}
 .stu .who{display:flex;gap:10px;align-items:center}
 .pf{width:42px;height:42px;border-radius:50%;object-fit:cover;background:var(--line);flex:none}
 .pf.s{width:26px;height:26px;vertical-align:middle;margin-inline-end:5px}
 #hits button{display:inline-flex;align-items:center}
 /* 성급: 주황 별 4개 + 파란 별 1개(5성 이상) */
-.stu .fl{display:grid;gap:2px;font-size:13px;color:var(--soft)}
+.stu .fl{display:grid;gap:2px;font-size:var(--f13);color:var(--soft)}
 .stu .fl select,.stu .fl input{width:100%}
 .stu .rk{grid-column:2/-1}
 .stars{display:inline-flex;align-items:center;gap:0;padding:2px 6px;border-radius:99px;background:light-dark(#e6e4e0,#2a3a50);min-height:42px}
@@ -132,54 +139,54 @@ button.go:disabled{opacity:.6;cursor:wait}
 /* 12/19: 파란 별 앞 여백(6px) 제거 — 노란 별끼리와 같은 간격 */
 .stars button:focus-visible{outline-offset:-2px;border-radius:50%}
 /* 우선순위: 켜면 주황 하이라이트, 카드 테두리도 주황 */
-.stu .pr{align-self:center;min-height:42px;padding:0 11px;border-radius:99px;border:1.5px solid light-dark(#9aaec7,#4a6587);background:var(--field);color:var(--soft);font-size:15px;font-weight:700;transition:background .15s,box-shadow .15s}
+.stu .pr{align-self:center;min-height:42px;padding:0 11px;border-radius:99px;border:1.5px solid light-dark(#9aaec7,#4a6587);background:var(--field);color:var(--soft);font-size:var(--f15);font-weight:700;transition:background .15s,box-shadow .15s}
 .stu .pr:hover{border-color:var(--blue);color:var(--blue-d)}
 .stu .pr[aria-pressed=true]{background:var(--blue);border-color:var(--blue);color:#fff;box-shadow:0 0 0 3px light-dark(#cfe6ff,#123f70)}
 .stu.pri{border-color:var(--blue);box-shadow:inset 4px 0 0 var(--blue)}
 /* 12/26(사용자 요청): 보류 = 목록에는 남기고 계산에서만 제외. 우선(테마색)과 대조되게 붉은 테두리, 초상화·별은 모노톤 */
 .stu{--hold:#ff7a8a} /* 코랄 핑크(사용자가 시안 8색 중 선택) */
-.stu .hd{grid-area:hd;align-self:center;min-height:38px;padding:0;border-radius:99px;border:1.5px solid light-dark(#9aaec7,#4a6587);background:var(--field);color:var(--soft);font-size:14.5px;font-weight:700;transition:background .15s,box-shadow .15s}
+.stu .hd{grid-area:hd;align-self:center;min-height:38px;padding:0;border-radius:99px;border:1.5px solid light-dark(#9aaec7,#4a6587);background:var(--field);color:var(--soft);font-size:var(--f145);font-weight:700;transition:background .15s,box-shadow .15s}
 .stu .hd:hover{border-color:var(--hold);color:var(--hold)}
 .stu .hd[aria-pressed=true]{background:var(--hold);border-color:var(--hold);color:#fff;box-shadow:0 0 0 3px light-dark(#ffe1e5,#5c1f26)}
 .stu.hold{border-color:var(--hold);box-shadow:inset 4px 0 0 var(--hold)}
 .stu.hold .pf,.stu.hold .stars img{filter:grayscale(1)}
 .stu.hold b{color:var(--soft)}
 .rc.pri{border-color:var(--blue)}
-.tag{font-size:12px;font-weight:700;background:var(--blue);color:#fff;border-radius:99px;padding:1px 8px}
+.tag{font-size:var(--f12);font-weight:700;background:var(--blue);color:#fff;border-radius:99px;padding:1px 8px}
 /* 학생 한 줄 행(12/19 사용자 요청, B안): [초상화·이름 | 성급 | 스탯 | 현재 랭크 | 우선 | 보류 | 삭제].
    학생이 많으면 세로 스크롤이 너무 길어져서, 2줄 카드(약 185px)를 한 줄(약 60px)로 줄임. 칸 이름은 목록 위 .bhd에 한 번만 보여 주고
    각 칸의 label 글자는 숨김(font-size:0, 스크린 리더는 그대로 읽음). .bhd와 열 폭이 같아야 하므로 이름 칸 외에는 고정 폭 */
-.stu,.bhd{grid-template-columns:minmax(0,1fr) 126px 100px 60px 46px 46px 28px;grid-template-areas:"who sp fl rk pr hd x";gap:6px}
+.stu,.bhd{grid-template-columns:minmax(0,1fr) 126px var(--sw) var(--rw) var(--pw) var(--pw) 28px;grid-template-areas:"who sp fl rk pr hd x";gap:6px}
 .stu{padding:6px 10px;margin-top:6px}
 .stu .who{grid-area:who;gap:8px}.stu .sp{grid-area:sp}.stu .fl{grid-area:fl}.stu .rk{grid-area:rk;grid-column:auto}.stu .pr{grid-area:pr}.stu .x{grid-area:x}
-.stu .pf{width:36px;height:36px}
-.stu b{font-size:16px}
+.stu .pf{width:36px;height:36px}.stu .tipz{gap:7px}
+.stu b{font-size:var(--f16)}
 .stu .fl{font-size:0}
-.stu .fl select,.stu .fl input{font-size:15px;min-height:38px}
+.stu .fl select,.stu .fl input{font-size:var(--f15);min-height:38px;padding-block:4px}
 .stu .stars{min-height:38px}.stu .stars button{min-height:32px;min-width:21px}.stu .stars svg{width:19px;height:19px}
 /* 12/26(사용자 선택 시안 6-A): 우선·보류는 낮은 알약(46×28), 삭제는 28px 원형 ×. 보이는 크기는 작아도 누르는 영역은 ::after로 위아래까지 넓힘 */
-.stu .pr,.stu .hd,.stu .x{position:relative;height:28px;min-height:28px;padding:0;border-radius:99px;border-color:light-dark(#c3d3e6,#4a6587);color:light-dark(#56708f,#a9bdd6);font-size:13px;font-weight:600;line-height:1;white-space:nowrap}
+.stu .pr,.stu .hd,.stu .x{position:relative;height:28px;min-height:28px;padding:0;border-radius:99px;border-color:light-dark(#c3d3e6,#4a6587);color:light-dark(#56708f,#a9bdd6);font-size:var(--f13);font-weight:600;line-height:1;white-space:nowrap}
 .stu .pr::after,.stu .hd::after,.stu .x::after{content:"";position:absolute;inset:-9px -3px}
 .stu .x::after{right:-10px}
 .stu .x svg{width:12px;height:12px;display:block;margin:auto;stroke:currentColor;stroke-width:2;stroke-linecap:round;fill:none}
 .stu .pr:hover{border-color:var(--blue);color:var(--blue-d)}.stu .hd:hover{border-color:var(--hold);color:#e0506a}.stu .x:hover{border-color:var(--pink);color:var(--pink)}
 .stu .pr[aria-pressed=true]{border-color:var(--blue);color:#fff}.stu .hd[aria-pressed=true]{border-color:var(--hold);color:#fff}
-.bhd{display:grid;padding:10px 11.5px 0;font-size:12.5px;color:var(--soft)}
+.bhd{display:grid;padding:10px 11.5px 0;font-size:var(--f125);color:var(--soft)}
 .bhd[hidden]{display:none}
 /* 학생 칸이 좁을 때(580px 미만(12/26 보류 버튼을 넣으며 560 → 580): 휴대폰, 창이 좁아 이름 칸이 110px도 안 남을 때): 2줄 [이름 | 우선 | 보류 | 삭제] / [성급 | 스탯 | 랭크], 칸 이름은 각 칸 위에 다시 표시.
    화면 폭이 아니라 학생 칸 폭 기준(container query) — 2단 배치에서는 창이 900~1150px여도 학생 칸이 좁기 때문 */
 .cols>section:first-child{container:stu / inline-size}
-@container stu (max-width:580px){
+@container stu (max-width:640px){
   /* 12/26: 버튼이 3개가 되어 두 줄의 칸 폭이 안 맞음(360px에서 넘침) → grid 대신 flex 두 줄 */
   .stu{display:flex;flex-wrap:wrap;align-items:end}
-  .stu .who{flex:0 0 calc(100% - 138px);min-width:0}
-  .stu .pr,.stu .hd{order:1;flex:0 0 46px}.stu .x{order:1;flex:0 0 28px}
-  .stu .sp{order:2;flex:0 0 126px}.stu .fl{order:2;flex:1 1 0;min-width:0}.stu .rk{flex:0 0 60px}
+  .stu .who{flex:0 0 calc(100% - 46px - 2*var(--pw));min-width:0}
+  .stu .pr,.stu .hd{order:1;flex:0 0 var(--pw)}.stu .x{order:1;flex:0 0 28px}
+  .stu .sp{order:2;flex:0 0 126px}.stu .fl{order:2;flex:1 1 0;min-width:0}.stu .rk{flex:0 0 var(--rw)}
   .stu .who,.stu .pr,.stu .hd,.stu .x{align-self:center}
-  .stu .fl{font-size:12px}
+  .stu .fl{font-size:var(--f12)}
   .bhd{display:none}
 }
-.warn{color:var(--pink);font-size:13px}
+.warn{color:var(--pink);font-size:var(--f13)}
 .empty{color:var(--soft);padding:14px;border:1.5px dashed var(--line);border-radius:10px;margin-top:10px}
 .filter button[aria-pressed=true]{background:var(--blue);color:#fff;border-color:var(--blue)}
 /* 인게임 선물함처럼 5열, 좌상 → 우하 */
@@ -197,7 +204,7 @@ button.go:disabled{opacity:.6;cursor:wait}
 #giftArea.folded .g{box-shadow:none}
 /* 접기: 선물별 학생 선호 칩 숨김 */
 #giftArea.folded .g .p{display:none}
-.fold{min-height:34px;padding:2px 12px;font:600 14px "Noto Sans KR",sans-serif;border-radius:99px}
+.fold{min-height:34px;padding:2px 12px;font:600 var(--f14) var(--ff),"Noto Sans KR",sans-serif;border-radius:99px}
 /* 12/20: 일반 선물 배정 기준 세그먼트 버튼(기준 미만 칩은 giftCell에서 숨김). 게임에 단계 이름이 없어 글자 대신 인게임 얼굴 아이콘(SchaleDB images/ui/Cafe_Interaction_Gift_02=활짝·03=찡긋) + "이상" */
 .lvsel{display:inline-flex;gap:0;margin-left:6px;position:relative;z-index:30} /* 12/22: 최고 효율 말풍선이 아래 선물칸 위로 오도록 */
 /* 제목 줄(h2)은 baseline 정렬이라 아이콘 버튼과 요약/상세 버튼 높이가 어긋남 → 버튼끼리 세로 가운데 정렬 */
@@ -208,9 +215,9 @@ section>h2>.fold,section>h2>.lvsel{align-self:center}
 /* 12/22 세 번째 버튼 = 최고 효율(하트 아이콘 = SchaleDB Cafe_Interaction_Gift_04 → images/face4.png). 두 기존 버튼의 title 툴팁은 사용자 요청으로 삭제하고,
    하트 옆 느낌표(.tipi)에 마우스를 올리거나 누르면 설명 말풍선(data-tip)을 띄움 */
 /* 12/23: 느낌표 → 물음표, 선물 스캔 안내 버튼(.qi)도 같은 모양 */
-.scanbtns .qi{display:grid;place-items:center;width:17px;height:17px;border-radius:50%;background:#f2909a;color:#fff;font:800 12px/1 "Noto Sans KR",sans-serif}
-.lvsel .tipi{position:relative;display:inline-grid;place-items:center;width:17px;height:17px;border-radius:50%;background:#f2909a;color:#fff;font:800 12px/1 "Noto Sans KR",sans-serif;cursor:help}
-.lvsel .tipi::after{content:attr(data-tip);position:absolute;top:calc(100% + 10px);right:-14px;z-index:20;width:max-content;max-width:min(260px,80vw);padding:8px 11px;border-radius:10px;background:light-dark(#0d2340,#e6f0ff);color:light-dark(#fff,#0d2340);font:500 13px/1.5 "Noto Sans KR",sans-serif;text-align:left;white-space:pre-line;box-shadow:0 4px 14px rgba(0,0,0,.18);opacity:0;visibility:hidden;transition:opacity .12s;pointer-events:none}
+.scanbtns .qi{display:grid;place-items:center;width:17px;height:17px;border-radius:50%;background:#f2909a;color:#fff;font:800 12px/1 var(--ff),"Noto Sans KR",sans-serif}
+.lvsel .tipi{position:relative;display:inline-grid;place-items:center;width:17px;height:17px;border-radius:50%;background:#f2909a;color:#fff;font:800 12px/1 var(--ff),"Noto Sans KR",sans-serif;cursor:help}
+.lvsel .tipi::after{content:attr(data-tip);position:absolute;top:calc(100% + 10px);right:-14px;z-index:20;width:max-content;max-width:min(260px,80vw);padding:8px 11px;border-radius:10px;background:light-dark(#0d2340,#e6f0ff);color:light-dark(#fff,#0d2340);font:500 var(--f13)/1.5 var(--ff),"Noto Sans KR",sans-serif;text-align:left;white-space:pre-line;box-shadow:0 4px 14px rgba(0,0,0,.18);opacity:0;visibility:hidden;transition:opacity .12s;pointer-events:none}
 .lvsel .tipi:hover::after{opacity:1;visibility:visible}
 :root[data-tone=plana] .lvsel .tipi::after{content:attr(data-tip-p)}
 .ringbtn{display:inline-flex;align-items:center;gap:8px}
@@ -221,7 +228,7 @@ section>h2>.fold,section>h2>.lvsel{align-self:center}
 .ovbox thead th{background:light-dark(#eef5fc,#16304f)}
 .ovbox tbody tr:last-child td{border-bottom:0}
 .ovhd h3.sub{margin:0}
-.go-bar .reset{margin-inline-start:auto;font-size:14px;min-height:40px;color:var(--soft)}
+.go-bar .reset{margin-inline-start:auto;font-size:var(--f14);min-height:40px;color:var(--soft)}
 .ringbtn .ring{width:20px;height:20px;display:none;transform:rotate(-90deg)}
 .ringbtn.armed .ring{display:block}
 .ringbtn .ring circle{fill:none;stroke-width:3}
@@ -240,53 +247,71 @@ section>h2>.fold,section>h2>.lvsel{align-self:center}
 .g.k-ssr label,.g.k-bq120 label,.g.k-bq240 label{background-image:url(images/card_ssr.png)}
 @media(max-width:600px){.g label{width:60px;height:49px;padding:4px 7px}}
 .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+/* 12/27(사용자 요청): 학생 목록의 초상화·이름에 커서를 올리면 뜨는 「선호 선물」 툴팁(prefTip). 모양은 인게임 선호 선물 창(노트 구멍 + 분홍 제목 + 얼굴 아이콘별 점선 구분), 타일은 선물칸과 같은 등급 카드 */
+/* 커서를 올리는 범위(.tipz) = 초상화 + 이름·스탯 글자까지. 줄 높이를 다 채우지 않아 위아래 학생 사이에 빈틈이 있음(간섭 줄이기, 사용자 요청) */
+.stu .tipz{display:flex;gap:inherit;align-items:center;cursor:help}.stu .tipz>div{min-width:0}
+#prefTip{position:fixed;z-index:45;left:0;top:0;width:376px;max-width:calc(100vw - 16px);pointer-events:none;border-radius:8px;overflow:hidden;background:#fff;color:#0d2340;border:1.5px solid #b9c9d8;box-shadow:0 8px 26px rgba(20,50,90,.32);transform-origin:0 0}
+#prefTip[hidden]{display:none}
+#prefTip .holes{height:22px;background:radial-gradient(circle at 50% 50%,#e9eef2 0 5.5px,#b4c0ca 6px 7px,transparent 7.5px) center/29px 22px repeat-x,#f4fafd}
+#prefTip .ttl{display:flex;align-items:baseline;gap:8px;padding:8px 14px;background:#ff9fc2;color:#fff;font:800 18px/1.2 var(--ff),"Noto Sans KR",sans-serif;text-shadow:0 1px 2px rgba(190,50,105,.45)}
+#prefTip .ttl small{font-size:var(--f14);font-weight:700}
+#prefTip .in{padding:4px 12px 12px}
+#prefTip .lv{display:flex;align-items:center;gap:8px;margin:6px 0 5px;color:#ffb3cb;font-size:var(--f13);line-height:1}
+#prefTip .lv i{flex:1;border-top:2px dashed #ffd3e1}
+#prefTip .lv img{flex:none;width:24px;height:24px}
+#prefTip .tiles{display:grid;grid-template-columns:repeat(5,1fr);gap:4px}
+#prefTip .tiles span{display:grid;place-items:center;height:56px;background:url(images/card_sr.png) center/100% 100% no-repeat}
+#prefTip .tiles .k-ssr{background-image:url(images/card_ssr.png)}
+#prefTip .tiles img{width:52px;height:42px;object-fit:contain}
+#prefTip .none{margin:12px 4px 4px;font-size:var(--f14)}
 .ico{width:28px;height:22px;object-fit:contain;vertical-align:middle;margin-inline-end:4px}
 .g .p{display:flex;flex-wrap:wrap;gap:3px}
-.chip{font-size:12.5px;padding:1px 7px;border-radius:99px;background:var(--line);white-space:nowrap}
+.chip{font-size:var(--f125);padding:1px 7px;border-radius:99px;background:var(--line);white-space:nowrap}
 .l2{background:#d6ecff;color:#0b4f99}.l3{background:#9fd2ff;color:#063a72}.l4{background:var(--halo);color:#3a2a00}
 h3.sub{font-size:17px;margin:18px 0 0}
 html{scroll-padding-bottom:96px}
 .go-bar{position:sticky;bottom:0;background:var(--bg);border-top:1.5px solid var(--line);padding:12px 0;z-index:2}
 .go-bar .wrap{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
-.go-bar label{font-size:14px;display:flex;gap:6px;align-items:center}
+.go-bar label{font-size:var(--f14);display:flex;gap:6px;align-items:center}
 @media(max-width:600px){.go-bar{padding:8px 0}.go-bar .wrap{gap:6px 10px}.go-bar select{min-height:40px;padding:4px 8px}}
 .go-bar input[type=checkbox]{min-height:auto;width:20px;height:20px}
-#status{font-size:14px;color:var(--soft)}
+#status{font-size:var(--f14);color:var(--soft)}
 .big{display:flex;flex-wrap:wrap;gap:12px 28px;align-items:baseline;padding:18px 20px;border-radius:12px;background:var(--band);color:#fff}
-.big strong{font:800 clamp(36px,6vw,52px)/1 "Gothic A1",sans-serif}
+.big strong{font:800 clamp(36px,6vw,52px)/1 var(--ff),"Noto Sans KR",sans-serif}
 .big span{opacity:.9}
 .res{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(300px,100%),1fr));gap:12px;margin-top:14px}
 .rc{border:1.5px solid var(--line);border-radius:12px;padding:14px;background:var(--card);display:grid;gap:8px;align-content:start}
 .rc .hd{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:baseline}
-.rc .rk{font:700 20px "Gothic A1",sans-serif}
+.rc .rk{font:700 20px var(--ff),"Noto Sans KR",sans-serif}
 .rc .plus{color:var(--blue-d);font-weight:700}
 /* 12/20(사용자 요청): 게이지를 절대 기준(랭크 1~상한)으로. 현재 랭크까지는 옅은 분홍, 이번에 오르는 구간은 하트 헤일로(a5) 분홍(#f5a6a4보다 조금 진하게) */
 .rc .bar{height:8px;border-radius:99px;background:var(--line);overflow:hidden;display:flex}
 .rc .bar i{display:block;height:100%;background:light-dark(#f2909a,#ee8a95)}
 .rc .bar i.done{background:light-dark(#f9d3d1,#5a3540)}
-.rc ul{margin:0;padding:0;list-style:none;display:grid;gap:3px;font-size:14px}
+.rc ul{margin:0;padding:0;list-style:none;display:grid;gap:3px;font-size:var(--f14)}
 .rc li{display:flex;justify-content:space-between;gap:8px}
 .rc li span:last-child{white-space:nowrap;color:var(--soft)}
+.rc li>span:last-child:not(:only-child){flex:none} /* 12/27: 이름이 두 줄이 될 때 오른쪽 +XP가 눌려 밀리던 것 */
 /* 12/27 「선물 완료」: 버튼은 카드 맨 아래(같은 줄 카드끼리 높이가 맞음). 완료하면 버튼 줄만 빼고 흐리게 */
 .rc{grid-template-rows:auto auto auto 1fr auto;align-content:stretch}
 .rc ul{align-content:start}
 .rc .ft{display:flex;justify-content:flex-end}
-.rc .dn{min-height:38px;padding:4px 16px;font-size:14px;font-weight:700;border-color:var(--blue);color:var(--blue-d)}
+.rc .dn{min-height:38px;padding:4px 16px;font-size:var(--f14);font-weight:700;border-color:var(--blue);color:var(--blue-d)}
 .rc li .nog,.rc li .nog span{white-space:normal}
-.outsay{margin:14px 0 0;padding:10px 14px;background:var(--bg);border:1.5px solid var(--nb);border-radius:12px;font-size:15px}
+.outsay{margin:14px 0 0;padding:10px 14px;background:var(--bg);border:1.5px solid var(--nb);border-radius:12px;font-size:var(--f15)}
 :root:not([data-tone=plana]) .tp,:root[data-tone=plana] .ta{display:none}
 .rc.given>:not(.ft){opacity:.45}
 .rc.given .dn{border-color:var(--line);color:var(--soft)}
-.note{border-left:5px solid var(--halo);background:var(--card);padding:10px 14px;border-radius:6px;margin-top:14px;font-size:15px}
+.note{border-left:5px solid var(--halo);background:var(--card);padding:10px 14px;border-radius:6px;margin-top:14px;font-size:var(--f15)}
 .scroll{overflow-x:auto}
-table{border-collapse:collapse;width:100%;font-size:14px;margin-top:10px}
+table{border-collapse:collapse;width:100%;font-size:var(--f14);margin-top:10px}
 th,td{border-bottom:1px solid var(--line);padding:6px 8px;text-align:center;white-space:nowrap}
 th:first-child,td:first-child{text-align:start;position:sticky;left:0;background:var(--bg)}
 td.got{background:var(--halo);color:#3a2a00;font-weight:700}
-td .x{font-size:12px;color:var(--soft)}
+td .x{font-size:var(--f12);color:var(--soft)}
 td.got .x{color:#5a4600}
-.small{font-size:13px;color:var(--soft)}
-footer{border-top:1.5px solid var(--line);padding:18px 0 90px;font-size:13px;color:var(--soft)}
+.small{font-size:var(--f13);color:var(--soft)}
+footer{border-top:1.5px solid var(--line);padding:18px 0 90px;font-size:var(--f13);color:var(--soft)}
 footer a{color:var(--blue-d)}
 /* 12/20 삼각형 패턴(인게임 로딩·임무·상점 화면의 하늘색→보라→분홍 그라데이션 + 큰 삼각형 격자를 오마주, 기본 디자인만).
    --tri-bg/--tri-hd는 스크립트(triPattern)가 만든 무작위 삼각형 SVG. 롤백 = 이 블록과 스크립트의 triPattern 줄 삭제 */
@@ -298,8 +323,8 @@ header{background:linear-gradient(115deg,var(--h1) 0%,var(--h2) 52%,var(--h3) 10
 header::before{content:"";position:absolute;inset:0;background:var(--tri-hd,none) left center/auto 100% repeat-x;pointer-events:none}
 .go-bar{backdrop-filter:blur(6px)}
 /* 12/26(사용자 요청) 아래 띠 버튼 셋(계산·소리·저장값 지우기)을 인게임 버튼 모양으로 통일: 기울인 흰 버튼, 계산만 게임 「확인」처럼 테마 색. 비교 시안 = test_mute_button3.html의 4번 */
-.go-bar .wrap{font-size:15px;color:light-dark(#2b4562,#e3edfb)}
-.go-bar button{border:0;border-radius:5px;transform:skewX(-8deg);min-height:42px;padding:0 20px;font-size:15px;font-weight:700;background:light-dark(#f4f7fa,#2b405e);color:light-dark(#2b4562,#e3edfb);box-shadow:0 2px 5px rgba(20,40,80,.35)}
+.go-bar .wrap{font-size:var(--f15);color:light-dark(#2b4562,#e3edfb)}
+.go-bar button{border:0;border-radius:5px;transform:skewX(-8deg);min-height:42px;padding:0 20px;font-size:var(--f15);font-weight:700;background:light-dark(#f4f7fa,#2b405e);color:light-dark(#2b4562,#e3edfb);box-shadow:0 2px 5px rgba(20,40,80,.35)}
 .go-bar button:hover{background:light-dark(#fff,#365073)}
 .go-bar button:active{box-shadow:0 1px 2px rgba(20,40,80,.4)}
 .go-bar button.go{padding:0 32px;font-size:17px;background:linear-gradient(100deg,#8be3ff,#5fcbff);color:#1f3f63}
@@ -337,10 +362,10 @@ header::before{content:"";position:absolute;inset:0;background:var(--tri-hd,none
 :root[data-tone=plana]{--blue:#7b6ff0;--blue-d:light-dark(#5544c8,#a99dff);--band:light-dark(#7b6ff0,#2e2a78);
   --g1:light-dark(#bcbcf0,#14143a);--g2:light-dark(#d3cdf3,#1d1a44);--g3:light-dark(#e6dcf5,#251c46);--g4:light-dark(#f4e4f4,#2a1b40);
   --h1:light-dark(#8f95f5,#2e2a78);--h2:light-dark(#8a7ee8,#3b2d7a);--h3:light-dark(#c38be3,#5a2f72);--nl:light-dark(#e8e3f7,#2a2454);--nb:light-dark(#cbc4ef,#463d80)}
-.skins{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:13px;margin-top:4px}
+.skins{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:var(--f13);margin-top:4px}
 .skins span{opacity:.85;margin-inline-end:2px}
-.skins>span{font-size:15px} /* 12/27: "테마" 글자 13 → 15px(사용자 요청) */
-.skins button{min-height:32px;padding:2px 12px;border-radius:99px;font-size:13.5px;background:rgba(255,255,255,.16);border:1.5px solid rgba(255,255,255,.55);color:#fff}
+.skins>span{font-size:var(--f15)} /* 12/27: "테마" 글자 13 → 15px(사용자 요청) */
+.skins button{min-height:32px;padding:2px 12px;border-radius:99px;font-size:var(--f135);background:rgba(255,255,255,.16);border:1.5px solid rgba(255,255,255,.55);color:#fff}
 .skins button[aria-pressed=true]{background:#fff;color:#0d2340;border-color:#fff;font-weight:700}
 /* 12/20 4차(사용자 요청): 우상단 큰 헤일로를 없애고 테마 버튼을 각 헤일로(Arona a1·Plana p1)로. 이미지는 그림이 가운데 절반쯤이라 버튼(40px)의 2배로 놓고 넘치게 함.
    고른 쪽만 또렷 + 빛(둥실·색 변화는 스크립트 haloLoop), 안 고른 쪽은 흐리게 */
@@ -363,11 +388,11 @@ header::before{content:"";position:absolute;inset:0;background:var(--tri-hd,none
 #scanDlg::backdrop{background:rgba(13,35,64,.45)}
 #scanDlg h3{margin:0 0 8px;font-size:20px}
 #scanDlg p{margin:0 0 10px}
-#scanDlg ul{margin:0 0 10px;padding-left:20px;font-size:14px;max-height:180px;overflow:auto}
-#scanDlg .small{font-size:13px;color:var(--soft)}
+#scanDlg ul{margin:0 0 10px;padding-left:20px;font-size:var(--f14);max-height:180px;overflow:auto}
+#scanDlg .small{font-size:var(--f13);color:var(--soft)}
 #scanDlg .ask{padding:10px 12px;border:1.5px solid var(--line);border-radius:10px;margin-bottom:10px}
 #scanDlg .act{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;align-items:center;margin-top:14px}
-#scanDlg .act label{margin-right:auto;font-size:14px;display:flex;gap:6px;align-items:center}
+#scanDlg .act label{margin-right:auto;font-size:var(--f14);display:flex;gap:6px;align-items:center}
 #scanDlg input[type=checkbox]{min-height:auto;width:18px;height:18px}
 /* 12/23 가이드 대사 화면(사용자 요청, 인게임 스토리 화면 1280×960 기준 비율): 화면 아래 그라데이션 + 이름·대사 + 하늘색 화살표. 크기는 화면 높이(vh) 비례 */
 #scene{position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;padding:0;border:0;overflow:hidden;background:none;color:#fff;cursor:pointer;user-select:none;outline:none}
@@ -375,7 +400,7 @@ header::before{content:"";position:absolute;inset:0;background:var(--tri-hd,none
 #scene .ch{position:absolute;left:50%;bottom:0;height:81.7vh;aspect-ratio:var(--ar);transform:translateX(var(--cx,-50%));pointer-events:none}
 #scene .ch img{position:absolute;inset:0;width:100%;height:100%;max-width:none} /* 몸(.bd) 위에 헤일로(.hl)를 겹침 — 헤일로만 sceneFloat로 둥실 */
 #scene .shade{position:absolute;inset:auto 0 0;height:34vh;background:linear-gradient(transparent,rgba(48,54,68,.5) 24%,rgba(30,42,62,.82) 46%,rgba(20,36,60,.92))}
-#scene .say{position:absolute;left:50%;bottom:0;width:min(100%,133.3vh);height:24vh;transform:translateX(-50%);font-family:"Gothic A1","Noto Sans KR",sans-serif;text-shadow:0 0 .12em rgba(10,24,48,.9),0 .05em .1em rgba(10,24,48,.8)}
+#scene .say{position:absolute;left:50%;bottom:0;width:min(100%,133.3vh);height:24vh;transform:translateX(-50%);font-family:var(--ff),"Noto Sans KR",sans-serif;text-shadow:0 0 .12em rgba(10,24,48,.9),0 .05em .1em rgba(10,24,48,.8)}
 #scene .nm{position:absolute;left:9.8%;top:2.6vh;font-size:max(20px,3.7vh);font-weight:800;line-height:1.2}
 #scene .ln{position:absolute;left:9.7%;right:9.5%;top:7.9vh;height:1px;background:rgba(255,255,255,.5)}
 #scene .tx{position:absolute;left:10%;right:9.5%;top:9.8vh;margin:0;font-size:max(16px,2.65vh);font-weight:700;line-height:1.5;word-break:keep-all}
@@ -391,11 +416,11 @@ header::before{content:"";position:absolute;inset:0;background:var(--tri-hd,none
 /* 스캔 완료(doneShow): 가운데 캐릭터 + 오른쪽에 바뀐 수량 */
 #scene .menu{align-items:center}
 #scene .ring3{width:32px;height:32px} /* 자동 닫기 링 */
-#scene .pan{position:absolute;right:22px;top:76px;width:min(340px,30vw);max-height:calc(66vh - 90px);overflow:auto;padding:14px 16px;border-radius:12px;background:color-mix(in srgb,var(--card) 92%,transparent);color:var(--ink);font-size:14px;line-height:1.55;cursor:default;box-shadow:0 4px 16px rgba(20,40,80,.25)}
-#scene .pan h3{font-size:16px;margin:0 0 6px}
+#scene .pan{position:absolute;right:22px;top:76px;width:min(340px,30vw);max-height:calc(66vh - 90px);overflow:auto;padding:14px 16px;border-radius:12px;background:color-mix(in srgb,var(--card) 92%,transparent);color:var(--ink);font-size:var(--f14);line-height:1.55;cursor:default;box-shadow:0 4px 16px rgba(20,40,80,.25)}
+#scene .pan h3{font-size:var(--f16);margin:0 0 6px}
 #scene .pan ul{margin:0 0 10px;padding-left:18px}
 #scene .pan p{margin:0 0 8px}
-#scene .pan .small{font-size:13px;color:var(--soft)}
+#scene .pan .small{font-size:var(--f13);color:var(--soft)}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
 </head>
@@ -785,7 +810,7 @@ function renderStus() {
     const s = state.stus[i], c = byName.get(s.n);
     const cap = CAP[s.stars];
     return `<div class="stu${s.hold ? ' hold' : s.pri ? ' pri' : ''}" data-i="${i}">
-      <div class="who">${pf(c)}<div><b>${esc(s.n)}</b><div class="meta">${STAT_NAME[s.stat]} +${maxGain(s)}까지 가능</div></div></div>
+      <div class="who"><div class="tipz">${pf(c)}<div><b>${esc(s.n)}</b><div class="meta">${STAT_NAME[s.stat]} +${maxGain(s)}까지 가능</div></div></div></div>
       <div class="sp">${starPicker(i, s.stars)}</div>
       <button class="pr" data-pri="${i}" aria-pressed="${!!s.pri}" aria-label="${esc(s.n)} 우선" title="켜면 이 학생을 랭크 50까지 먼저 채웁니다">우선</button>
       <button class="hd" data-hold="${i}" aria-pressed="${!!s.hold}" aria-label="${esc(s.n)} 보류" title="켜면 목록에는 남기고 계산에서만 제외합니다">보류</button>
@@ -816,9 +841,11 @@ function level(g, v) { return g.kind === 'sr' ? v / 20 : v / 60; }
 // 12/22: state.minLv 4 = 최고 효율(사용자 요청). 기준 단계는 찡긋(3)과 같고, 그 위에 "목록 최고값 학생만"을 더함(solver input.best)
 function isBest() { return state.minLv === 4; }
 function minLv() { return state.minLv === 3 || isBest() ? 3 : 2; }
+// 이 학생에게 줄 만한 선물인지(기본값보다 높고, 일반 선물은 고른 단계 이상). 최고 효율의 "목록 최고값" 비교는 따로
+const fits = (c, g) => prefOf(c, g) > g.base && (g.kind !== 'sr' || level(g, prefOf(c, g)) >= minLv());
 function giftCell(g) {
   // 12/20: 배정 기준 미만(찡긋 이상일 때 일반 선물 +40)은 칩을 숨김(처음엔 흐리게 했다가 사용자 요청으로 숨김)
-  let likes = activeStus().map(s => byName.get(s.n)).filter(c => prefOf(c, g) > g.base && (g.kind !== 'sr' || level(g, prefOf(c, g)) >= minLv()));
+  let likes = activeStus().map(s => byName.get(s.n)).filter(c => fits(c, g));
   // 12/22 최고 효율: 목록 최고값 학생의 칩만 남김(계산에서도 그 학생들에게만 줌)
   if (isBest() && likes.length) { const top = Math.max(...likes.map(c => prefOf(c, g))); likes = likes.filter(c => prefOf(c, g) === top); }
   const ov = likes.length >= 2;
@@ -853,6 +880,37 @@ function renderGifts() {
   const html = sec('', [...GL.sr, ...GL.ssr].map(g => giftCell(g)).join('') + bq('bq240') + bq('bq120') + bq('box'));
   $('giftArea').innerHTML = html || `<div class="empty">${duo(['아직 가지고 계신 선물이 없어요! 「전체」에서 수량을 넣어 주세요.', '보유 중인 선물이 없습니다. 「전체」에서 수량을 입력해 주십시오.'])}</div>`; // 「보유 중」인데 수량이 하나도 없을 때
   updateSum();
+}
+// 12/27(사용자 요청): 학생 목록 초상화 툴팁 = 지금 고른 기준(찡긋 이상·활짝 이상·최고 효율)에 맞는 선호 선물. 선물칸의 칩과 같은 규칙(fits), 순서는 인게임처럼 단계별로 고급 → 일반.
+//   누구에게나 값이 같은 꽃다발과 기본값(+120) 고급 선물은 칩과 마찬가지로 넣지 않음. 보류 학생도 볼 수 있고, 최고 효율은 보류를 뺀 목록과 비교
+{
+  const tip = document.createElement('div'); tip.id = 'prefTip'; tip.hidden = true; tip.setAttribute('aria-hidden', 'true'); document.body.append(tip);
+  let cur = null, timer = 0;
+  const hide = () => { clearTimeout(timer); cur = null; tip.hidden = true; };
+  const show = pic => {
+    const s = state.stus[+pic.closest('.stu').dataset.i], c = s && byName.get(s.n); if (!c) return;
+    const others = activeStus().map(x => byName.get(x.n));
+    const list = [...GL.ssr, ...GL.sr].filter(g => fits(c, g) && (!isBest() || others.every(o => prefOf(o, g) <= prefOf(c, g))));
+    const rows = [4, 3, 2].map(lv => {
+      const t = list.filter(g => level(g, prefOf(c, g)) === lv);
+      return t.length ? `<div class="lv">♥<i></i><img src="images/face${lv}.png" alt=""><i></i>♥</div><div class="tiles">${t.map(g => `<span class="k-${g.kind}"><img src="images/${g.key}.webp" alt=""></span>`).join('')}</div>` : '';
+    }).join('');
+    tip.innerHTML = `<div class="holes"></div><div class="ttl">선호 선물 <small>${esc(s.n)}</small></div><div class="in">${rows || `<p class="none">${duo(['지금 기준에 맞는 선호 선물이 없어요, 선생님!', '현재 기준에 맞는 선호 선물이 없습니다.'])}</p>`}</div>`;
+    tip.style.transform = ''; tip.hidden = false;
+    // 이름을 가리지 않게 그 오른쪽에 두고(이름 길이가 달라도 자리가 덜 흔들리게 최소 235px), 위아래는 화면과 하단 바 안으로. 창이 낮아 다 안 들어가면 줄여서 보여 줌
+    const r = pic.getBoundingClientRect(), floor = Math.min(innerHeight, document.querySelector('.go-bar').getBoundingClientRect().top) - 8;
+    const k = Math.min(1, (floor - 8) / tip.offsetHeight), w = tip.offsetWidth * k, h = tip.offsetHeight * k;
+    if (k < 1) tip.style.transform = `scale(${k})`;
+    tip.style.left = Math.max(8, Math.min(Math.max(r.right, r.left + 235) + 12, document.documentElement.clientWidth - w - 8)) + 'px';
+    tip.style.top = Math.max(8, Math.min(r.top - 40, floor - h)) + 'px';
+  };
+  document.addEventListener('pointerover', e => {
+    const pic = e.pointerType === 'mouse' && e.target.closest ? e.target.closest('#stus .tipz') : null;
+    if (pic === cur) return;
+    hide(); if (pic) { cur = pic; timer = setTimeout(() => { if (pic.isConnected) show(pic); }, 120); } // 지나가기만 할 때는 안 뜨게
+  });
+  document.documentElement.addEventListener('pointerleave', hide);
+  addEventListener('scroll', hide, { passive: true }); addEventListener('blur', hide);
 }
 function updateSum() {
   let kinds = 0, total = 0;
