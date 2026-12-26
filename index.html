@@ -1085,14 +1085,20 @@ const GUIDE_SAY = {
     '「창(Window)」 탭에서 BlueArchive를 선택한 뒤, 「공유」를 눌러 주십시오. 목록에 없으면 작업 표시줄에서 게임을 한 번 눌러 주십시오.'],
   look: ['process2', '게임 화면을 확인하고 있어요. 잠시만 기다려 주세요!',
     '게임 화면 확인 중. 잠시 기다려 주십시오.'],
-  nolist: ['process1', '어라? 아이템 화면이 안 보여요. 게임에서 아이템 인벤토리를 열어 주세요!',
-    '아이템 화면이 확인되지 않습니다. 게임에서 아이템 인벤토리를 열어 주십시오.'],
+  saved: ['start', '다운로드했어요! 실행은 잠시 뒤에 할게요. 먼저 왼쪽 창에서 「게임 창 선택」을 눌러 주세요!', // 12-26 자동, 처음 받은 직후(공유가 먼저)
+    '다운로드 확인. 실행 전에 왼쪽 창에서 「게임 창 선택」을 먼저 눌러 주십시오.'],
+  nolistA: ['process1', '어라? 아이템 화면이 안 보여요. 게임에서 아이템 인벤토리를 열면 바로 시작할게요! 시작되지 않으면 왼쪽 창에서 「자동 스캔 시작」을 눌러 주세요.', // 12-26 자동
+    '아이템 화면이 확인되지 않습니다. 게임에서 아이템 인벤토리를 열면 바로 시작합니다. 시작되지 않으면 왼쪽 창에서 「자동 스캔 시작」을 눌러 주십시오.'],
+  nolistS: ['process1', '어라? 아이템 화면이 안 보여요. 게임에서 아이템 인벤토리를 먼저 열어 주세요! 그다음 받은 scroll_helper.exe를 실행해 주시면 바로 시작할게요.', // 12-26 자동, 방금 받음(직접 실행해야 함)
+    '아이템 화면이 확인되지 않습니다. 게임에서 아이템 인벤토리를 먼저 열어 주십시오. 그다음 받은 scroll_helper.exe를 실행하시면 바로 시작합니다.'],
+  nolistM: ['process1', '어라? 아이템 화면이 안 보여요. 아이템 인벤토리를 열면 바로 읽기 시작할게요! 필터를 「소모품 + 선물」로 바꾸고, 맨 위부터 조금씩 멈추면서 내려 주세요.', // 12-26 수동. 게임에 가려지기 전에 할 일을 미리
+    '아이템 화면이 확인되지 않습니다. 아이템 인벤토리를 열면 바로 읽기 시작합니다. 필터를 「소모품 + 선물」로 변경한 뒤, 맨 위부터 조금씩 멈추면서 내려 주십시오.'],
   mode: ['start', '어떤 방법으로 할까요? 자동은 보조 프로그램(약 1.8 MB)을 받아야 하고, 수동은 선생님이 직접 스크롤해 주셔야 해요!',
     '스캔 방법을 선택해 주십시오. 자동은 보조 프로그램(약 1.8 MB)이 필요합니다. 수동은 선생님이 직접 스크롤하셔야 합니다.'],
   helper: ['start', '「바탕화면에 다운로드」를 눌러 주세요! 스캔이 끝나면 지우셔도 괜찮아요.', // 자동을 처음 고름
     '「바탕화면에 다운로드」를 눌러 주십시오. 스캔 후에는 삭제하셔도 문제없습니다.'],
-  run: ['start', '다운로드했어요! 받은 scroll_helper.exe를 실행해 주세요.', // 방금 받음
-    '다운로드 확인. 받은 scroll_helper.exe를 실행해 주십시오.'],
+  run: ['start', '다운로드했어요! 받은 scroll_helper.exe를 실행해 주세요. 처음 한 번만 직접 실행해 주시면, 다음부터는 제가 바로 불러올게요!', // 방금 받음
+    '다운로드 확인. 받은 scroll_helper.exe를 실행해 주십시오. 최초 1회만 수동 실행이 필요합니다. 이후에는 자동으로 호출합니다.'],
   auto: ['process2', '보조 프로그램을 부르고 있어요. 브라우저에서 「열기」를 눌러 주세요! 안 켜지면 왼쪽 창에서 「다시 받기」를 눌러 주세요.',
     '보조 프로그램 호출 중. 브라우저에서 「열기」를 눌러 주십시오. 실행되지 않으면 왼쪽 창에서 「다시 받기」를 눌러 주십시오.'],
   launch: ['process2', '보조 프로그램을 부르고 있어요. 브라우저에서 「열기」를 눌러 주세요! 안 켜지면 왼쪽 창에서 「바탕화면에 다운로드」를 눌러 주세요.', // 처음에 「이미 다운로드함 → 실행」을 누름(「다시 받기」 버튼이 없는 화면)
@@ -1165,7 +1171,7 @@ function guideShow() {
   if (!d.open) d.showModal();
   d.focus(); sceneFloat();
   ch.animate([{ left: '50%' }, { left: getComputedStyle(ch).left }], { duration: 450, easing: 'cubic-bezier(.2,.7,.2,1)' }); // 가운데(시작 대사) → 오른쪽
-  clearTimeout(lookTimer); guideHold = false; guideSay('share');
+  clearTimeout(lookTimer); guideHold = false; guideSay('mode'); // 12/26: 방법 고르기가 첫 단계(스캐너 v0.15)
 }
 // 12/23 look(게임 확인)은 금방 끝나 읽을 틈이 없음 → LOOK_WAIT 안에 다음 단계가 오면 대사를 건너뛰고, 나왔으면 다 나온 뒤 LOOK_READ만큼 더 보여 준 다음 넘어감(대사만 늦춤, 스캔은 기다리지 않음)
 const LOOK_WAIT = 700, LOOK_READ = 1000; // ms
@@ -1177,7 +1183,7 @@ function guideSay(step, now) { // now = 기다리지 않고 바로 표시(look �
   if (step === 'look' && !now) { lookTimer = setTimeout(() => guideSay('look', true), LOOK_WAIT); return; }
   if (!say || !d.open || !d.classList.contains('guide') || d.dataset.step === step && d.querySelector('.tx').textContent) return;
   d.dataset.step = step;
-  if (['nolist', 'stop', 'review', 'none', 'fail'].includes(step)) seErr();
+  if (['nolistA', 'nolistS', 'nolistM', 'stop', 'review', 'none', 'fail'].includes(step)) seErr();
   const [face] = say, line = byTone(say[1], say[2]), text = ['right', 'overR'].includes(scanSide) ? line.replace('왼쪽 창', '오른쪽 창') : line, ch = d.querySelector('.ch'), bd = ch.querySelector('.bd'), src = sceneSrc(face);
   if (bd.getAttribute('src') !== src) { // 표정이 바뀔 때 살짝 튐
     bd.src = src; ch.querySelector('.hl').src = sceneSrc(face, 1);

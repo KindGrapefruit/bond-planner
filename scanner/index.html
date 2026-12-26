@@ -13,6 +13,8 @@
      자동 = 보조 스크립트 v0.26(관리자 권한은 게임이 관리자 권한일 때만 요청). 웹은 exe를 직접 못 켜므로 exe가 첫 실행 때 등록한 주소(ba-gift-scan://)로 부름. -->
 <!-- v0.11: 결과·단계를 같은 사이트의 플래너에만 보냄(POST_TO, 다른 사이트가 이 페이지를 열어도 수량을 못 받게). 보조 프로그램 SHA-256과 완전히 지우는 방법 안내(HELPER_INFO). -->
 <!-- v0.12: 자동 스캔이 중간에 멈췄을 때(F10·Ctrl+F10·공유 중지) 7초 뒤 "스캔 완료"로 플래너에 보내던 문제 — 마지막 화면의 스크롤 막대가 맨 아래가 아니면 중단으로 보고 확인 화면(cutShort). -->
+<!-- v0.15 (12-26): 스캔 방법을 화면 공유보다 먼저 고름 — 인벤토리를 열려고 게임이 앞으로 나오면 방법 고르는 화면이 가려졌음(사용자 제기).
+     수동은 아이템 화면이 보이면 바로 시작, 자동은 그때 보조 프로그램을 부름(exe v0.26 그대로). 자동은 아이템 화면이 보인 뒤부터 캡처. -->
 <!-- v0.14: 「아이템」 제목이 왼쪽으로 옮겨진 화면도 알아봄(scan.js v0.10). -->
 <!-- v0.13: 자동 스캔 중 이 창이 선택되면 바로 중단으로 처리(게임이 앞에 없으면 보조 프로그램은 멈춤. v0.26은 F10·Ctrl+F10 때 이 창을 앞으로 가져옴). 중단해도 공유는 유지해 「다시 스캔」 한 번으로 다시 시작.
      읽은 화면이 3장보다 적을 때 중단하면 계속 "진행 중"이던 것도 20초 뒤 중단으로(HALT_MS). -->
@@ -131,7 +133,7 @@
 </head>
 <body>
 <header>
-  <h1><img id="halo" src="images/halo_a1.png" alt="">BlueArchive 인벤토리 스캐너 <small>시험판 v0.14 · 선물 종류·수량 인식</small></h1>
+  <h1><img id="halo" src="images/halo_a1.png" alt="">BlueArchive 인벤토리 스캐너 <small>시험판 v0.15 · 선물 종류·수량 인식</small></h1>
   <section id="guide" aria-label="안내"><div class="in"><div class="ch"><img class="bd" alt=""><img class="hl" alt=""></div><div class="say"><div class="nm"></div><p class="tx" role="status"></p></div></div></section>
   <section id="wiz" hidden></section>
   <div class="bar">
@@ -269,7 +271,7 @@ async function startShare() {
     setStatus('이 브라우저(또는 열린 방식)에서는 화면 공유를 쓸 수 없습니다. PC의 Chrome·Edge에서 열거나, 스크린샷을 올려 주세요.', true);
     return;
   }
-  // v0.6: 창을 고르면 브라우저가 게임 창을 앞으로 띄울 수 있음 → 플래너 연결 때는 바로 자동/수동을 골라야 하므로 이 창에 머묾
+  // v0.6: 창을 고르면 브라우저가 게임 창을 앞으로 띄울 수 있음 → 플래너 연결 때는 「열기」 확인 창을 바로 누를 수 있게 이 창에 머묾
   let focusOpt = {};
   if (PLANNER) try { const controller = new CaptureController(); controller.setFocusBehavior('no-focus-change'); focusOpt = { controller }; } catch (e) {}
   wizTell('picker');
@@ -284,7 +286,7 @@ async function startShare() {
     });
   } catch (e) {
     setStatus('창 선택이 취소되었습니다.', true);
-    wizTell(wiz.step);
+    wizTell(wizSay(wiz.step));
     return;
   }
   track = stream.getVideoTracks()[0];
@@ -317,7 +319,7 @@ async function startShare() {
   if (PLANNER) {
     wizShow('look');
     // 창이 최소화돼 있으면 화면이 아예 안 들어오므로 시간으로도 넘어감
-    const from = track; setTimeout(() => { if (track === from && wiz.step === 'look') wizShow('nolist'); }, LOOK_MS + 1000);
+    const from = track; setTimeout(() => { if (track === from && wiz.step === 'look') wizLooked(false); }, LOOK_MS + 1000);
   }
   startTick();
 }
@@ -390,8 +392,8 @@ async function poll() {
   if (lastPollAt) polls.push(now - lastPollAt);
   lastPollAt = now;
   if (PLANNER && (wiz.step === 'look' || wiz.step === 'nolist')) {   // v0.9: 아이템 화면이 보이면 다음으로
-    if (BAScan.titleSeen(c.getContext('2d').getImageData(0, 0, c.width, Math.min(c.height, Math.ceil(c.width * 0.08)))).ok) wizShow('mode');
-    else if (wiz.step === 'look' && now - wiz.at >= LOOK_MS) wizShow('nolist');
+    if (BAScan.titleSeen(c.getContext('2d').getImageData(0, 0, c.width, Math.min(c.height, Math.ceil(c.width * 0.08)))).ok) wizLooked(true);
+    else if (wiz.step === 'look' && now - wiz.at >= LOOK_MS) wizLooked(false);
   }
   const sig = signature(c);
   const d = sigDiff(sig, still && still.sig);
@@ -412,6 +414,11 @@ async function poll() {
   // 멈춘 화면마다 한 번만 판정해서 캡처. 직전 캡처와 거의 같은 화면이면(늦게 뜬 아이콘 등으로 조금만 바뀜) 그 캡처를 다시 읽음
   if (now - still.at < STABLE_MS) return;
   still.done = true;
+  if (PLANNER && wiz.mode === 'auto' && !wizSeen) {   // v0.15: 인벤토리를 열기 전 화면(로비 등)은 캡처하지 않음(읽을 화면으로 세면 중단으로 잘못 봄). 제목을 못 알아봐도 목록이 읽히면 시작
+    const x = c.getContext('2d');
+    try { wizSeen = BAScan.titleSeen(x.getImageData(0, 0, c.width, Math.min(c.height, Math.ceil(c.width * 0.08)))).ok || BAScan.analyzeImage(x.getImageData(0, 0, c.width, c.height)).ok; } catch (e) { console.error(e); }
+    if (!wizSeen) return;
+  }
   if (dLast >= NEW_DIFF) { waits.push(now - still.at); still.shot = addShot(toCanvas(c, c.width, c.height), sig, '자동'); }
   else still.shot = shots[shots.length - 1];
 }
@@ -466,6 +473,7 @@ function addShot(canvas, sig, src) {
   setStatus(`캡처 ${shots.length}장 (${src}, ${canvas.width}×${canvas.height})` +
             (shot.res.ok ? '' : ` — 인벤토리 리스트를 찾지 못함: ${shot.res.why}`), !shot.res.ok);
   updateResult();
+  if (PLANNER && wiz.step === 'manual' && shot.res.ok && window.opener) try { window.opener.postMessage({ type: 'ba-gift-scan-shot' }, POST_TO); } catch (e) {}   // v0.15 수동: 목록이 읽힌 한 장마다 플래너가 효과음(Snap)을 냄
   if (PLANNER) { wizProgress(); if (wiz.mode === 'auto') setStatus(''); }   // 자동은 필터 설정 창이 찍히는 게 정상이라 "리스트를 찾지 못함"을 띄우지 않음
   return shot;
 }
@@ -616,13 +624,14 @@ const FIRST = new URLSearchParams(location.search).has('first');   // 12-23 시�
 const helperReady = () => { if (FIRST) return false; try { return localStorage.getItem(HELPER_READY) === '1'; } catch (e) { return false; } };
 let wizFixed = {}, wizAck = null, wizCut = false, wizHalt = false;   // v0.12 wizCut: 자동 스캔이 목록 끝까지 못 감, wizHalt: 그중 사용자가 끝내기를 누른 것이 아님
 let wizSaved = '';   // 12-23 보조 프로그램을 방금 받은 곳('바탕화면'·'다운로드 폴더'). 있으면 auto 단계가 저장 안내 대신 실행 안내를 보임
+let wizSeen = false;   // v0.15 자동: 아이템 화면을 한 번이라도 봤는지(그 전에는 캡처하지 않음)
 
 function wizStart() {
   document.body.classList.add('wiz');
   $('wiz').hidden = false;
   guideInit();
   addEventListener('message', e => { if (e.source === window.opener && e.data && e.data.type === 'ba-gift-scan-ok' && wizAck) wizAck(); });
-  wizShow('share');
+  wizShow('mode');
 }
 function wizActs(list) {   // [글자, 할 일, 주 버튼 여부]
   const box = document.createElement('div'); box.className = 'act';
@@ -643,14 +652,20 @@ const GUIDE_SAY = {
     '「창(Window)」 탭에서 BlueArchive를 선택한 뒤, 「공유」를 눌러 주십시오. 목록에 없으면 작업 표시줄에서 게임을 한 번 눌러 주십시오.'],
   look: ['process2', '게임 화면을 확인하고 있어요. 잠시만 기다려 주세요!',
     '게임 화면 확인 중. 잠시 기다려 주십시오.'],
-  nolist: ['process1', '어라? 아이템 화면이 안 보여요. 게임에서 아이템 인벤토리를 열어 주세요!',
-    '아이템 화면이 확인되지 않습니다. 게임에서 아이템 인벤토리를 열어 주십시오.'],
+  saved: ['start', '다운로드했어요! 실행은 잠시 뒤에 할게요. 먼저 「게임 창 선택」을 눌러 주세요!', // 12-26 자동, 처음 받은 직후(공유가 먼저)
+    '다운로드 확인. 실행 전에 「게임 창 선택」을 먼저 눌러 주십시오.'],
+  nolistA: ['process1', '어라? 아이템 화면이 안 보여요. 게임에서 아이템 인벤토리를 열면 바로 시작할게요! 시작되지 않으면 「자동 스캔 시작」을 눌러 주세요.', // 12-26 자동
+    '아이템 화면이 확인되지 않습니다. 게임에서 아이템 인벤토리를 열면 바로 시작합니다. 시작되지 않으면 「자동 스캔 시작」을 눌러 주십시오.'],
+  nolistS: ['process1', '어라? 아이템 화면이 안 보여요. 게임에서 아이템 인벤토리를 먼저 열어 주세요! 그다음 받은 scroll_helper.exe를 실행해 주시면 바로 시작할게요.', // 12-26 자동, 방금 받음(직접 실행해야 함)
+    '아이템 화면이 확인되지 않습니다. 게임에서 아이템 인벤토리를 먼저 열어 주십시오. 그다음 받은 scroll_helper.exe를 실행하시면 바로 시작합니다.'],
+  nolistM: ['process1', '어라? 아이템 화면이 안 보여요. 아이템 인벤토리를 열면 바로 읽기 시작할게요! 필터를 「소모품 + 선물」로 바꾸고, 맨 위부터 조금씩 멈추면서 내려 주세요.', // 12-26 수동. 게임에 가려지기 전에 할 일을 미리
+    '아이템 화면이 확인되지 않습니다. 아이템 인벤토리를 열면 바로 읽기 시작합니다. 필터를 「소모품 + 선물」로 변경한 뒤, 맨 위부터 조금씩 멈추면서 내려 주십시오.'],
   mode: ['start', '어떤 방법으로 할까요? 자동은 보조 프로그램(약 1.8 MB)을 받아야 하고, 수동은 선생님이 직접 스크롤해 주셔야 해요!',
     '스캔 방법을 선택해 주십시오. 자동은 보조 프로그램(약 1.8 MB)이 필요합니다. 수동은 선생님이 직접 스크롤하셔야 합니다.'],
   helper: ['start', '「바탕화면에 다운로드」를 눌러 주세요! 스캔이 끝나면 지우셔도 괜찮아요.',
     '「바탕화면에 다운로드」를 눌러 주십시오. 스캔 후에는 삭제하셔도 문제없습니다.'],
-  run: ['start', '다운로드했어요! 받은 scroll_helper.exe를 실행해 주세요.',
-    '다운로드 확인. 받은 scroll_helper.exe를 실행해 주십시오.'],
+  run: ['start', '다운로드했어요! 받은 scroll_helper.exe를 실행해 주세요. 처음 한 번만 직접 실행해 주시면, 다음부터는 제가 바로 불러올게요!',
+    '다운로드 확인. 받은 scroll_helper.exe를 실행해 주십시오. 최초 1회만 수동 실행이 필요합니다. 이후에는 자동으로 호출합니다.'],
   auto: ['process2', '보조 프로그램을 부르고 있어요. 브라우저에서 「열기」를 눌러 주세요! 안 켜지면 「다시 받기」를 눌러 주세요.',
     '보조 프로그램 호출 중. 브라우저에서 「열기」를 눌러 주십시오. 실행되지 않으면 「다시 받기」를 눌러 주십시오.'],
   launch: ['process2', '보조 프로그램을 부르고 있어요. 브라우저에서 「열기」를 눌러 주세요! 안 켜지면 「바탕화면에 다운로드」를 눌러 주세요.',
@@ -717,39 +732,53 @@ function wizTell(step) {
   guideSay(step);
   if (PLANNER && window.opener) try { window.opener.postMessage({ type: 'ba-gift-scan-step', step }, POST_TO); } catch (e) {}
 }
+// 단계 → 대사 이름. stop = 중간에 멈춤, helper = 보조 프로그램을 아직 안 써 봄 → 저장 안내, saved = 방금 받음 → 공유부터, run = 실행 안내
+function wizSay(step) {
+  if (step === 'review') return wizHalt ? 'stop' : step;
+  if (step === 'get') return 'helper';
+  if (step === 'share') return wizSaved ? 'saved' : step;
+  if (step === 'nolist') return wiz.mode !== 'auto' ? 'nolistM' : wizSaved ? 'nolistS' : 'nolistA';
+  if (step === 'auto') return wizSaved ? 'run' : helperReady() ? step : 'helper';
+  return step;
+}
 function wizShow(step, why) {
   wiz.step = step;
-  wizTell(step === 'review' && wizHalt ? 'stop' : step !== 'auto' ? step : wizSaved ? 'run' : helperReady() ? step : 'helper');   // stop = 중간에 멈춤, helper = 보조 프로그램을 아직 안 써 봄 → 저장 안내, run = 방금 받음 → 실행 안내
+  wizTell(wizSay(step));
   // v0.8: 보조 스크립트(FindDone)가 이 제목을 보고 이 창을 앞으로 가져옴. 글자를 바꾸면 스크립트도 함께 바꿀 것
   document.title = ['review', 'none', 'fail'].includes(step) ? '스캔 확인 필요 · ' + TITLE : TITLE;
   const w = $('wiz');
   if (step === 'share') {
-    wiz.mode = null;
-    w.innerHTML = '<h2>1. 게임 화면 공유</h2><p>버튼을 누르면 뜨는 창에서 <b>BlueArchive</b>를 골라 「공유」를 누르시면 됩니다.</p>' +
+    w.innerHTML = '<h2>2. 게임 화면 공유</h2><p>버튼을 누르면 뜨는 창에서 <b>BlueArchive</b>를 골라 「공유」를 누르시면 됩니다.</p>' +
       '<p class="sub"><b>목록에 게임이 없으면</b> 작업 표시줄에서 게임을 한 번 눌러 주세요. 최소화된 게임은 목록에 나오지 않습니다.</p>' +   // 12-23 전체화면 → 창 모드로 바꾼 직후 최소화돼 목록에서 빠짐(dev/window_watch.ps1로 확인)
-      '<p class="sub">게임은 아이템 인벤토리를 열어 둔 상태여야 합니다. 화면은 이 브라우저 안에서만 읽고 어디로도 보내지 않습니다.</p>';
-    wizActs([['게임 창 선택', startShare, true]]);
+      '<p class="sub">게임은 아이템 인벤토리를 열어 둔 상태여야 합니다. 화면은 이 브라우저 안에서만 읽고 어디로도 보내지 않습니다.</p><p id="wSave" role="status"></p>';
+    wizActs([['게임 창 선택', startShare, true], ['방법 다시 고르기', () => wizShow('mode')]]);
     setStatus('');
   } else if (step === 'look') {
     wiz.at = Date.now();
     w.innerHTML = '<h2>게임 화면을 확인하는 중…</h2>';
   } else if (step === 'nolist') {
-    w.innerHTML = '<p><b>아이템 인벤토리</b>가 열리면 자동으로 넘어갑니다.</p>' +
+    const auto = wiz.mode === 'auto';
+    w.innerHTML = (auto && wizSaved ? `<h2>3. 자동 스캔</h2><p>① 게임에서 <b>아이템 인벤토리</b>를 엽니다.<br>② 받은 <b>scroll_helper.exe</b>를 실행합니다(${wizSaved}).</p><p class="sub">먼저 실행했다면 인벤토리를 연 뒤 게임에서 F10을 눌러 주세요.</p>` : auto ? '<h2>3. 자동 스캔</h2><p><b>아이템 인벤토리</b>가 열리면 바로 시작합니다. 시작되지 않으면 아래 버튼을 눌러 주세요.</p>' : '<h2>3. 수동 스캔</h2><p><b>아이템 인벤토리</b>가 열리면 바로 읽기 시작합니다.</p>') +
       '<p class="sub">게임 창이 최소화되어 있으면 화면을 읽을 수 없습니다. 다른 창을 골랐다면 아래에서 다시 선택해 주세요.</p>';
-    wizActs([['다른 창 선택', () => { stopShare(); wizShow('share'); startShare(); }, true], ['그래도 계속', () => wizShow('mode')]]);
+    const other = () => { stopShare(); wizShow('share'); startShare(); };
+    wizActs(auto && !wizSaved ? [['자동 스캔 시작', () => wizMode('auto'), true], ['다른 창 선택', other]] : [['다른 창 선택', other, true], ['그래도 계속', () => wizMode(wiz.mode)]]);
   } else if (step === 'mode') {
-    w.innerHTML = '<h2>2. 스캔 방법</h2><div class="pick"><button id="wAuto"><b>자동</b>보조 프로그램이 필터를 맞추고 끝까지 내려 줍니다 (Windows)</button>' +
+    w.innerHTML = '<h2>1. 스캔 방법</h2><div class="pick"><button id="wAuto"><b>자동</b>보조 프로그램이 필터를 맞추고 끝까지 내려 줍니다 (Windows)</button>' +
       '<button id="wManual"><b>수동</b>직접 스크롤하면 멈출 때마다 읽습니다</button></div>';
-    $('wAuto').onclick = () => wizMode('auto'); $('wManual').onclick = () => wizMode('manual');
+    $('wAuto').onclick = () => wizPick('auto'); $('wManual').onclick = () => wizPick('manual');
     $('wAuto').focus();
-    if ($('status').className !== 'warn') setStatus('');   // 창이 아닌 것을 공유했다는 경고는 남김
+    setStatus('');
+  } else if (step === 'get') {   // v0.15 자동을 처음 고름: 공유하기 전에 보조 프로그램부터 받음
+    w.innerHTML = '<h2>보조 프로그램 받기</h2><p>화면을 대신 내려 주는 보조 프로그램을 <b>바탕화면에 저장</b>합니다. 실행은 게임 화면을 공유한 뒤에 합니다.</p>' +
+      '<p class="sub">설치 과정 없는 파일 하나입니다. 다음에 이 페이지에서 바로 켤 수 있도록 Windows에 실행 주소(ba-gift-scan)만 등록합니다.</p>' + HELPER_INFO + '<p id="wSave" role="status"></p>';
+    wizActs([['바탕화면에 다운로드', wizSave, true], ['이미 다운로드함', () => wizShow('share')], ['방법 다시 고르기', () => wizShow('mode')]]);
   } else if (step === 'auto') {
     const ready = helperReady();
     w.innerHTML = '<h2>3. 자동 스캔</h2>' + (wizSaved
-      ? `<p>저장한 곳: <b>${wizSaved}</b>. 실행하면 2초 뒤 스캔이 시작됩니다.</p><p>바탕화면을 여느라 창이 내려가도 괜찮습니다. 게임과 스캐너, 플래너 창이 다시 올라옵니다.</p>` +
+      ? `<p>저장한 곳: <b>${wizSaved}</b>. 실행하면 2초 뒤 스캔이 시작됩니다. 이미 실행했다면 게임에서 F10을 눌러 주세요.</p><p>바탕화면을 여느라 창이 내려가도 괜찮습니다. 게임과 스캐너, 플래너 창이 다시 올라옵니다.</p>` +
         '<p class="sub">Windows가 "PC 보호"를 띄우면 「추가 정보」 → 「실행」, 권한을 물으면 「예」를 눌러 주세요.</p>'
       : ready
-      ? '<p>확인 창에 나오는 이름은 <b>BlueArchive 스캔 보조 프로그램</b>입니다. 열리면 2초 뒤 스캔이 시작됩니다.</p>' +
+      ? '<p>확인 창에 나오는 이름은 <b>BlueArchive 스캔 보조 프로그램</b>입니다. 열리면 2초 뒤 스캔이 시작됩니다.</p><p>확인 창이 뜨지 않으면 「자동 스캔 시작」을 눌러 주세요.</p>' +
         '<p class="sub">게임이 관리자 권한이면 Windows 확인창에서 「예」를 눌러 주세요.</p>'
       : '<p>화면을 대신 내려 주는 보조 프로그램을 <b>바탕화면에 저장</b>합니다.</p>' +
         '<ol><li>「바탕화면에 다운로드」를 누르고 「저장」</li><li>바탕화면의 <b>scroll_helper.exe</b> 실행 → 2초 뒤 스캔 시작</li></ol>' +
@@ -759,7 +788,7 @@ function wizShow(step, why) {
       '<p class="sub">스캔 중에는 마우스를 움직이지 말아 주세요. F10을 누르면 언제든 멈출 수 있습니다.</p><p id="wSave" role="status"></p><p id="wProg"></p>';
     const quit = ['종료', () => { stopShare(); window.close(); }];   // 12-23 「지금까지 읽은 것으로 끝내기」는 여기서는 첫 화면 1장뿐이라 종료로 바꿈(스캔 진행 중에는 그대로)
     wizActs(wizSaved ? [['다시 받기', wizSave], quit]
-      : ready ? [['다시 실행', wizLaunch], ['다시 받기', wizSave], quit]
+      : ready ? [['자동 스캔 시작', wizLaunch, true], ['다시 받기', wizSave], quit]
       : [['바탕화면에 다운로드', wizSave, true], ['이미 다운로드함 → 실행', wizLaunch], quit]);
   } else if (step === 'scan') {   // 12-23 자동 스캔이 실제로 시작됨(wizProgress가 넘김)
     w.innerHTML = '<h2>스캔을 진행 중입니다</h2><p class="sub">목록 끝까지 내려가면 플래너 창으로 돌아갑니다.</p><p id="wProg"></p>';
@@ -798,22 +827,34 @@ function wizShow(step, why) {
 function wizFull() { document.body.classList.toggle('wizfull'); }
 function wizAgain() {
   document.body.classList.remove('wizfull');
+  wizSaved = '';   // 한 번 실행했으므로 다음부터는 주소로 부름
   if (wizHalt && track) { wizMode('auto'); return; }   // v0.13: 중단해도 공유는 살아 있으므로 바로 다시
   if (track) stopShare();
   clearAll(); wizFixed = {}; wizShow('share');
 }
-function wizMode(mode) {
+// v0.15: 방법을 고름(공유 전). 자동을 처음 쓰면 보조 프로그램부터 받음
+function wizPick(mode) {
+  wiz.mode = mode; if (mode === 'manual') wizSaved = '';
+  wizShow(mode === 'auto' && !helperReady() && !wizSaved ? 'get' : 'share');
+}
+// v0.15: 공유한 화면을 확인한 결과(ok = 아이템 화면이 보임). 방금 받은 exe는 직접 실행해야 하므로 부르지 않고 실행 안내로(wizMode).
+// 처음 받은 경우도 아이템 화면부터 확인: exe는 켜지고 약 3초만 아이템 화면을 확인하므로, 닫힌 채 실행하면 F10을 눌러야 했음(사용자 시험)
+function wizLooked(ok) {
+  if (!ok) wizShow('nolist');
+  else wizMode(wiz.mode);   // 버튼 없이 바로(사용자 요청). 자동은 브라우저가 호출을 막거나 「열기」 확인 창이 가려지면 auto 화면의 「자동 스캔 시작」으로
+}
+function wizMode(mode) {   // 스캔 시작
   clearAll(); wizFixed = {};
   still = null; lastPollAt = 0; polls = []; waits = []; better = 0; lastShotAt = Date.now();   // 고르는 동안 이미 멈춰 있던 화면도 새로 "멈춤"으로 보고 캡처하게
-  wiz.mode = mode; wizSaved = '';
+  wiz.mode = mode; wizSeen = false;
   wizShow(mode);
-  if (mode === 'auto' && helperReady()) wizLaunch();
+  if (mode === 'auto' && !wizSaved) wizLaunch();
 }
 // 12-23 보조 프로그램을 바탕화면에 저장. 일반 다운로드는 저장 위치를 정할 수 없어서 저장 창을 바탕화면으로 열고, 안 되는 브라우저면 일반 다운로드
 async function wizSave() {
   const say = (t, warn) => { const p = $('wSave'); if (p) { p.textContent = t; p.className = warn ? 'warn' : ''; } };   // 상태 줄은 캡처할 때마다 지워지므로 카드 안에 표시
   if (location.protocol === 'file:') { say('파일로 직접 연 페이지에서는 보조 프로그램을 받을 수 없습니다. 웹 주소(http)로 열어 주세요.', true); return; }
-  const next = where => { wizSaved = where; if (wiz.step === 'auto') wizShow('auto'); };   // 받았으면 바로 실행 안내로
+  const next = where => { wizSaved = where; if (wiz.step === 'auto') wizShow('auto'); else if (wiz.step === 'get') wizShow('share'); };   // 받았으면 실행 안내로(v0.15: 아직 공유 전이면 공유부터)
   const plain = why => { const a = document.createElement('a'); a.href = HELPER_URL; a.download = 'scroll_helper.exe'; a.click(); next('다운로드 폴더'); say((why ? `바탕화면에 바로 저장하지 못했습니다(${why.name}: ${why.message}). ` : '') + '다운로드 폴더에 scroll_helper.exe를 받습니다. 받은 파일을 실행해 주세요.', !!why); };
   if (!window.showSaveFilePicker) return plain();
   let file;
@@ -842,7 +883,7 @@ function wizProgress() {
 }
 function wizEnded() {   // 브라우저의 「공유 중지」를 눌렀을 때
   if (['auto', 'scan', 'manual'].includes(wiz.step)) wizFinish();
-  else if (['look', 'nolist', 'mode'].includes(wiz.step)) wizShow('share');
+  else if (['look', 'nolist'].includes(wiz.step)) wizShow('share');
 }
 // 모든 묶음에서 선물을 하나씩만 모음. 칸이 가장 많은 묶음이 본 목록이고, 나머지(자동 스캔이 필터를 걸기 전 첫 화면 등)는
 // 본 목록에 없거나 불확실할 때만 씀.
