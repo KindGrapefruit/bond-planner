@@ -88,6 +88,12 @@ button.go:disabled{opacity:.6;cursor:wait}
 .sortsel button[aria-pressed=true]{background:var(--blue);border-color:var(--blue);color:#fff}
 #hits{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
 #hits button{min-height:38px;padding:4px 10px;font-size:15px}
+#hits>.small{font-size:15px} /* 12/27: 검색 안내 문구 13 → 15px(사용자 요청) */
+/* 12/27(사용자 요청): 검색창 아래 안내 옆의 원형 초상화(talk). 그림 = 스캔 안내의 전신 그림에서 얼굴만 자른 images/char/face_*.png */
+/*   52px + 흰 테두리(사용자 결정). 학생 초상화 크기(36·26px)로 줄이면 표정이 안 보였음. 결과 칸에도 넣어 봤다가 뺌 */
+.talk{display:flex;align-items:center;gap:12px}
+.talk img{width:52px;height:52px;border-radius:50%;flex:none;border:2px solid #fff;box-shadow:0 0 0 1.5px var(--nb),0 2px 5px rgba(60,120,180,.2)}
+.talk img.ta{background:#7cc6ee}.talk img.tp{background:#d8d0f3}
 #hits button.fam{border-color:var(--blue);color:var(--blue-d)}
 /* 학생 행 기본 스타일 (예전 2줄 카드. 배치는 아래 "학생 한 줄 행"에서 덮어씀) */
 .stu{display:grid;grid-template-columns:minmax(0,1fr) auto auto auto;align-items:center;gap:10px 8px;padding:12px;border:1.5px solid var(--line);border-radius:10px;background:var(--card);margin-top:10px}
@@ -201,8 +207,14 @@ section>h2>.fold,section>h2>.lvsel{align-self:center}
 .lvsel .tipi{position:relative;display:inline-grid;place-items:center;width:17px;height:17px;border-radius:50%;background:#f2909a;color:#fff;font:800 12px/1 "Noto Sans KR",sans-serif;cursor:help}
 .lvsel .tipi::after{content:attr(data-tip);position:absolute;top:calc(100% + 10px);right:-14px;z-index:20;width:max-content;max-width:min(260px,80vw);padding:8px 11px;border-radius:10px;background:light-dark(#0d2340,#e6f0ff);color:light-dark(#fff,#0d2340);font:500 13px/1.5 "Noto Sans KR",sans-serif;text-align:left;white-space:pre-line;box-shadow:0 4px 14px rgba(0,0,0,.18);opacity:0;visibility:hidden;transition:opacity .12s;pointer-events:none}
 .lvsel .tipi:hover::after{opacity:1;visibility:visible}
+:root[data-tone=plana] .lvsel .tipi::after{content:attr(data-tip-p)}
 .ringbtn{display:inline-flex;align-items:center;gap:8px}
-.ovhd{display:flex;align-items:center;gap:10px;margin-top:18px}
+.ovhd{display:flex;align-items:center;gap:10px}
+/* 12/27(사용자 요청): 겹침 표가 노트 줄무늬와 겹쳐 읽기 어려워 제목·표·설명을 무늬 없는 바탕 하나로 묶음 */
+.ovbox{margin-top:18px;padding:12px 16px;background:var(--bg);border:1.5px solid var(--nb);border-radius:12px}
+.ovbox p.small{margin:10px 0 0}
+.ovbox thead th{background:light-dark(#eef5fc,#16304f)}
+.ovbox tbody tr:last-child td{border-bottom:0}
 .ovhd h3.sub{margin:0}
 .go-bar .reset{margin-inline-start:auto;font-size:14px;min-height:40px;color:var(--soft)}
 .ringbtn .ring{width:20px;height:20px;display:none;transform:rotate(-90deg)}
@@ -255,7 +267,8 @@ html{scroll-padding-bottom:96px}
 .rc ul{align-content:start}
 .rc .ft{display:flex;justify-content:flex-end}
 .rc .dn{min-height:38px;padding:4px 16px;font-size:14px;font-weight:700;border-color:var(--blue);color:var(--blue-d)}
-.rc li .nog{white-space:normal}
+.rc li .nog,.rc li .nog span{white-space:normal}
+.outsay{margin:14px 0 0;padding:10px 14px;background:var(--bg);border:1.5px solid var(--nb);border-radius:12px;font-size:15px}
 :root:not([data-tone=plana]) .tp,:root[data-tone=plana] .ta{display:none}
 .rc.given>:not(.ft){opacity:.45}
 .rc.given .dn{border-color:var(--line);color:var(--soft)}
@@ -321,6 +334,7 @@ header::before{content:"";position:absolute;inset:0;background:var(--tri-hd,none
   --h1:light-dark(#8f95f5,#2e2a78);--h2:light-dark(#8a7ee8,#3b2d7a);--h3:light-dark(#c38be3,#5a2f72);--nl:light-dark(#e8e3f7,#2a2454);--nb:light-dark(#cbc4ef,#463d80)}
 .skins{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:13px;margin-top:4px}
 .skins span{opacity:.85;margin-inline-end:2px}
+.skins>span{font-size:15px} /* 12/27: "테마" 글자 13 → 15px(사용자 요청) */
 .skins button{min-height:32px;padding:2px 12px;border-radius:99px;font-size:13.5px;background:rgba(255,255,255,.16);border:1.5px solid rgba(255,255,255,.55);color:#fff}
 .skins button[aria-pressed=true]{background:#fff;color:#0d2340;border-color:#fff;font-weight:700}
 /* 12/20 4차(사용자 요청): 우상단 큰 헤일로를 없애고 테마 버튼을 각 헤일로(Arona a1·Plana p1)로. 이미지는 그림이 가운데 절반쯤이라 버튼(40px)의 2배로 놓고 넘치게 함.
@@ -402,7 +416,7 @@ header::before{content:"";position:absolute;inset:0;background:var(--tri-hd,none
 
     <section>
       <h2>보유 선물 <button id="fold" class="fold" type="button" aria-pressed="false">요약</button>
-        <span class="lvsel" role="group" aria-label="선물을 줄 기준"><button class="fold" type="button" data-lv="3" aria-label="선호 3단계 이상"><img src="images/face3.png" alt=""> 이상</button><button class="fold" type="button" data-lv="2" aria-label="선호 2단계 이상"><img src="images/face2.png" alt=""> 이상</button><button class="fold" type="button" data-lv="4" aria-label="최고 효율만: 선물마다 목록에서 가장 많이 오르는 학생에게만 줌(찡긋 이상), 남은 선물은 남김"><img src="images/face4.png" alt=""> 최고 효율 <span class="tipi" aria-hidden="true" data-tip="선물마다 목록에서 가장 많이 오르는 학생에게만 줍니다(찡긋 이상). 남은 선물은 다음을 위해 남깁니다.&#10;예: +240 학생이 있으면 +180 학생에게는 주지 않습니다.">?</span></button></span></h2>
+        <span class="lvsel" role="group" aria-label="선물을 줄 기준"><button class="fold" type="button" data-lv="3" aria-label="선호 3단계 이상"><img src="images/face3.png" alt=""> 이상</button><button class="fold" type="button" data-lv="2" aria-label="선호 2단계 이상"><img src="images/face2.png" alt=""> 이상</button><button class="fold" type="button" data-lv="4" aria-label="최고 효율만: 선물마다 목록에서 가장 많이 오르는 학생에게만 줌(찡긋 이상), 남은 선물은 남김"><img src="images/face4.png" alt=""> 최고 효율 <span class="tipi" aria-hidden="true" data-tip="선물마다 가장 많이 오르는 학생에게만 줄게요(찡긋 이상)! 남은 선물은 다음을 위해 아껴 둘게요.&#10;예: +240 학생이 있으면 +180 학생에게는 주지 않아요." data-tip-p="선물마다 가장 많이 오르는 학생에게만 줍니다(찡긋 이상). 남은 선물은 보존합니다.&#10;예: +240 학생이 있으면 +180 학생에게는 주지 않습니다.">?</span></button></span></h2>
       <div class="row filter" role="group" aria-label="선물 보기">
         <button data-f="all" aria-pressed="true">전체</button>
         <button data-f="have" aria-pressed="false">보유 중</button>
@@ -694,7 +708,7 @@ function renderHits() {
   $('hits').innerHTML = fams.map(b => `<button class="fam" data-fam="${esc(b)}">＋ ${esc(b)} 계열 모두</button>`).join('') +
     // 12/20: 일본 서버 전용 학생(data.js jp:1, 사용자 요청으로 미리 계획용 추가)은 이름 뒤에 " jp" 표시
     m.map(c => `<button data-add="${esc(c.n)}">${pf(c, 's')}${esc(c.n)}${c.jp ? ' <small class="small"> 🗾</small>' : ''}</button>`).join('') ||
-    `<span class="small">${all.length ? '모두 목록에 추가된 학생입니다.' : '검색 결과가 없습니다.'}</span>`;
+    `<span class="small">${all.length ? talk('comp', ['찾으시는 학생은 이미 모두 목록에 있어요!', '해당 학생은 모두 목록에 있습니다.']) : talk('process2', ['음… 그런 이름의 학생은 못 찾았어요.', '검색 결과가 없습니다.'])}</span>`;
 }
 // 12/20(사용자 요청): 새 학생은 목록 맨 위에 추가(먼저 추가한 학생이 아래로). 검색창 바로 아래라 추가 이펙트(stuFx)가 늘 보임. 예전엔 push(맨 아래). 추가했으면 true
 function addStu(n) {
@@ -761,7 +775,7 @@ function renderStus() {
   document.querySelectorAll('.sortsel [data-sort]').forEach(b => b.setAttribute('aria-pressed', (b.dataset.sort === 'name') === (state.sort === 'name')));
   $('stuCount').textContent = state.stus.length ? `${state.stus.length}명` : '';
   $('stuHd').hidden = !state.stus.length; // 칸 이름 줄(학생 한 줄 행)
-  if (!state.stus.length) { $('stus').innerHTML = '<div class="empty">위에서 학생을 검색해 추가하세요. 같은 학생의 이격(수영복 등)도 따로 추가할 수 있습니다.</div>'; return; }
+  if (!state.stus.length) { $('stus').innerHTML = `<div class="empty">${talk('start', ['선생님, 위에서 학생을 검색해 추가해 주세요!', '위에서 학생을 검색해 추가해 주십시오.'])}</div>`; return; }
   $('stus').innerHTML = sortedIdx(state.stus).map(i => {
     const s = state.stus[i], c = byName.get(s.n);
     const cap = CAP[s.stars];
@@ -832,7 +846,7 @@ function renderGifts() {
   const bq = k => extraCell(EXTRA.find(e => e.key === k));
   // 선택 상자도 같은 목록 맨 끝에 둔다(12/19 사용자 요청: 별도 "선택 상자 · 합성" 칸 제거)
   const html = sec('', [...GL.sr, ...GL.ssr].map(g => giftCell(g)).join('') + bq('bq240') + bq('bq120') + bq('box'));
-  $('giftArea').innerHTML = html || '<div class="empty">조건에 맞는 선물이 없습니다.</div>';
+  $('giftArea').innerHTML = html || `<div class="empty">${duo(['아직 가지고 계신 선물이 없어요! 「전체」에서 수량을 넣어 주세요.', '보유 중인 선물이 없습니다. 「전체」에서 수량을 입력해 주십시오.'])}</div>`; // 「보유 중」인데 수량이 하나도 없을 때
   updateSum();
 }
 function updateSum() {
@@ -867,12 +881,12 @@ function countUp(i, runs) {
   if (i < runs && !HaloLP.playing()) { countQ++; countPlay(); } // 마지막 회는 완료음이 바로 나므로 뺌, BGM이 나오는 중에도 뺌(사용자 요청)
 }
 function run() {
-  if (!state.stus.length) { $('status').textContent = '학생을 먼저 추가하세요.'; seErr(); return; }
-  if (!activeStus().length) { $('status').textContent = '모든 학생이 보류 상태입니다. 한 명 이상 보류를 해제하세요.'; seErr(); return; }
+  if (!state.stus.length) { $('status').innerHTML = duo(['선생님, 학생을 먼저 추가해 주세요!', '학생이 없습니다. 먼저 추가해 주십시오.']); seErr(); return; }
+  if (!activeStus().length) { $('status').innerHTML = duo(['모든 학생이 보류 중이에요! 한 명은 보류를 풀어 주세요.', '모든 학생이 보류 상태입니다. 한 명 이상 해제해 주십시오.']); seErr(); return; }
   const input = buildInput();
   // 12/20 버그 수정: 선물이 0개면 solver 선물 종류 목록이 비어(G=0) types[0]에서 오류 → 워커·inline 둘 다 실패해 "계산 중…"으로 멈춰 있었음
   const iv = input.inv;
-  if (![...iv.sr, ...iv.ssr, iv.bq120, iv.bq240, iv.box].some(n => n > 0)) { $('status').textContent = '보유 선물 수량을 먼저 입력하세요.'; seErr(); return; }
+  if (![...iv.sr, ...iv.ssr, iv.bq120, iv.bq240, iv.box].some(n => n > 0)) { $('status').innerHTML = duo(['선생님, 가지고 계신 선물 수량을 먼저 알려 주세요!', '보유 선물이 없습니다. 수량을 먼저 입력해 주십시오.']); seErr(); return; }
   const runs = RUNS, opts = { ms: 600 }; // 랭크를 못 올리는 선물은 항상 남김(solver)
   const snap = { stus: JSON.parse(JSON.stringify(activeStus())), inv: Object.assign({}, state.inv), done: {}, fresh: [] }; // 12/27: inv = 계산할 때의 수량(겹침 표용), done·fresh = 「선물 완료」(giveDone)
   $('run').disabled = true; $('status').textContent = '계산 중…';
@@ -912,7 +926,7 @@ function run() {
     const step = () => {
       let r;
       try { r = B.solve(input, Object.assign({}, opts, { seed: 1000 + i * 7919 })); } // 12/20: 계산 오류 시 버튼이 잠긴 채 남지 않게
-      catch (e) { console.error(e); $('run').disabled = false; $('status').textContent = '계산 중 오류가 났습니다.'; seErr(); return; }
+      catch (e) { console.error(e); $('run').disabled = false; $('status').innerHTML = duo(['으앗, 계산하다가 문제가 생겼어요! 다시 한번 눌러 주세요.', '계산 중 오류가 발생했습니다. 다시 시도해 주십시오.']); seErr(); return; }
       if (!best || r.key > best.key) best = r;
       if (++i < runs) { countUp(i, runs); setTimeout(step, 0); } else done(best);
     };
@@ -967,6 +981,8 @@ function invFresh(keys) {
 // 12/27(사용자 요청): 받을 선물이 없는 카드의 문구. 예전엔 모두 "우선순위 낮음"이라, 줄 선물이 없을 뿐인 우선 학생에게도 그렇게 나왔음
 //   이어서 결과 칸의 문구를 [아로나, 프라나] 말투로 나눔(사용자 요청). duo()가 둘 다 넣어 두고 CSS(.ta·.tp)가 테마에 맞는 쪽만 보여 줌 → 테마를 바꾸면 바로 바뀜
 const duo = ([a, p]) => `<span class="ta">${a}</span><span class="tp">${p}</span>`;
+// 원형 초상화 + 두 말투 문구. face = start(기본)·comp(웃음)·process2(당황)
+const talk = (face, say) => `<span class="talk">${['arona', 'plana'].map((t, i) => `<img class="${i ? 'tp' : 'ta'}" src="images/char/face_${t}_${face}.png" alt="" loading="lazy">`).join('')}<span>${duo(say)}</span></span>`;
 const NO_GIFT = {
   cap: ['이미 랭크 상한이에요! 대단해요, 선생님!', '랭크 상한에 도달한 상태입니다.'],
   none: ['조건에 맞는 선물이 없어요, 선생님!', '조건에 맞는 선물이 없습니다.'],
@@ -1009,12 +1025,12 @@ function render() {
   const rows = [...GL.ssr, ...GL.sr].filter(g => (inv[g.key] || 0) > 0 && cs.filter(c => prefOf(c, g) > g.base).length >= 2);
   const given = (g, i) => (res.students[i].gifts.find(x => x.kind === g.kind && x.idx === g.i) || {}).n || 0;
   // 겹침 표는 기본으로 접어 두고, 상세/요약 버튼으로 펼침·접기 (state.ovOpen)
-  const table = rows.length ? `<div class="ovhd"><h3 class="sub">${duo(OUT_SAY.overlap)} <small class="small">${rows.length}종</small></h3>
+  const table = rows.length ? `<div class="ovbox"><div class="ovhd"><h3 class="sub">${duo(OUT_SAY.overlap)} <small class="small">${rows.length}종</small></h3>
     <button id="ovToggle" class="fold" type="button" aria-expanded="${!!state.ovOpen}" aria-controls="ovBody">${state.ovOpen ? '접기' : '상세'}</button></div>
     <div id="ovBody" ${state.ovOpen ? '' : 'hidden'}><div class="scroll"><table><thead><tr><th>선물 (보유)</th>${cs.map(c => `<th>${esc(c.s)}</th>`).join('')}</tr></thead><tbody>
     ${rows.map(g => `<tr><td>${img(g.key, g.name, 'ico')}${esc(g.name)} (${inv[g.key]})</td>${cs.map((c, i) => { const n = given(g, byList[i]), v = prefOf(c, g); return `<td class="${n ? 'got' : ''}">+${v}${n ? ` <span class="x">×${n}</span>` : ''}</td>`; }).join('')}</tr>`).join('')}
-    </tbody></table></div><p class="small">칸의 숫자는 그 학생이 받을 때의 XP, 노란 칸의 ×n은 실제로 준 개수입니다.</p></div>` : '';
-  const tip = !res.students.some(r => r.gifts.length) ? '' : `<p class="small">${duo(OUT_SAY.tip)}${(R.fresh || []).length ? duo(OUT_SAY.fresh) : ''}</p>`;
+    </tbody></table></div><p class="small">${duo(['숫자는 그 학생이 받을 때의 XP예요. 노란 칸의 ×n이 실제로 준 개수랍니다!', '숫자는 해당 학생이 받을 때의 XP입니다. 노란 칸의 ×n은 실제로 준 개수입니다.'])}</p></div></div>` : '';
+  const tip = !res.students.some(r => r.gifts.length) ? '' : `<div class="outsay">${duo(OUT_SAY.tip.map((t, i) => t + ((R.fresh || []).length ? OUT_SAY.fresh[i] : '')))}</div>`;
   $('result').innerHTML = `${tip}<div class="res">${cards}</div>${table}`;
   const ot = $('ovToggle');
   if (ot) ot.onclick = () => { state.ovOpen = !state.ovOpen; $('ovBody').hidden = !state.ovOpen; ot.textContent = state.ovOpen ? '접기' : '상세'; ot.setAttribute('aria-expanded', state.ovOpen); save(); hot(); };
@@ -1459,7 +1475,7 @@ function scanIntro() { $('scanDlg').close(); sceneShow('start', byTone('선생�
 function scanGuide() {
   scenePreload('start');
   scanDlg('선물 스캔', `<p>게임에서 <b>아이템 인벤토리</b>를 열어 주세요.</p>
-    <p class="small">열어 둔 채로 「다음」을 누르면 안내가 시작되고 스캐너 창이 뜹니다. 거기서 게임 창을 공유하면 선물 수량을 읽어 여기에 채워 넣습니다.</p>`,
+    <p class="small">${duo(['인벤토리를 열어 둔 채로 「다음」을 눌러 주세요! 스캐너 창에서 게임 창을 공유해 주시면, 제가 수량을 읽어서 채워 넣을게요.', '인벤토리를 열어 둔 채로 「다음」을 눌러 주십시오. 스캐너 창에서 게임 창을 공유하면 수량을 읽어 입력합니다.'])}</p>`,
     [['취소'], ['다음', scanIntro, true]]);
   const l = document.createElement('label');
   l.innerHTML = `<input type="checkbox"${scanSkip() ? ' checked' : ''}> 다음부터 바로 스캔`;
