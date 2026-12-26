@@ -13,6 +13,8 @@
      자동 = 보조 스크립트 v0.26(관리자 권한은 게임이 관리자 권한일 때만 요청). 웹은 exe를 직접 못 켜므로 exe가 첫 실행 때 등록한 주소(ba-gift-scan://)로 부름. -->
 <!-- v0.11: 결과·단계를 같은 사이트의 플래너에만 보냄(POST_TO, 다른 사이트가 이 페이지를 열어도 수량을 못 받게). 보조 프로그램 SHA-256과 완전히 지우는 방법 안내(HELPER_INFO). -->
 <!-- v0.12: 자동 스캔이 중간에 멈췄을 때(F10·Ctrl+F10·공유 중지) 7초 뒤 "스캔 완료"로 플래너에 보내던 문제 — 마지막 화면의 스크롤 막대가 맨 아래가 아니면 중단으로 보고 확인 화면(cutShort). -->
+<!-- v0.17 (12-26): 수동 완료 기준을 "맨 아래에 닿음" → "모든 줄을 읽음"으로(coverage). 맨 아래 한 장만 찍고 끝내도 완료로 보내던 문제(사용자 제기). 스크롤 막대 길이로 전체 줄 수를 알아내고,
+     맨 위~맨 아래가 이어졌는지 봄. 덜 읽었으면 「이어서 스캔」·「읽은 것만 반영」(partial = 플래너가 0으로 바꿀지 묻지 않음). -->
 <!-- v0.16 (12-26): 수동 스캔 안내 창(항상 위에 뜨는 작은 창, Document PiP. Chrome·Edge만) — 게임이 앞에 있으면 스캐너·플래너 안내가 가려짐(사용자 요청). 캡처 장수·목록 위치·할 일과 「스캔 끝내기」.
      수동이 끝나면 플래너가 앞으로 나오지 않던 문제 — 답장을 받은 뒤의 opener.focus()는 브라우저가 무시 → 누른 순간 창 이름으로 부름(toPlanner). -->
 <!-- v0.15 (12-26): 스캔 방법을 화면 공유보다 먼저 고름 — 인벤토리를 열려고 게임이 앞으로 나오면 방법 고르는 화면이 가려졌음(사용자 제기).
@@ -135,7 +137,7 @@
 </head>
 <body>
 <header>
-  <h1><img id="halo" src="images/halo_a1.png" alt="">BlueArchive 인벤토리 스캐너 <small>시험판 v0.16 · 선물 종류·수량 인식</small></h1>
+  <h1><img id="halo" src="images/halo_a1.png" alt="">BlueArchive 인벤토리 스캐너 <small>시험판 v0.17 · 선물 종류·수량 인식</small></h1>
   <section id="guide" aria-label="안내"><div class="in"><div class="ch"><img class="bd" alt=""><img class="hl" alt=""></div><div class="say"><div class="nm"></div><p class="tx" role="status"></p></div></div></section>
   <section id="wiz" hidden></section>
   <div class="bar">
@@ -626,6 +628,7 @@ const PLANNER_KEY = /^(sr\d+|ssr\d+|bq120|bq240|box)$/;   // 플래너에 칸이
 const FIRST = new URLSearchParams(location.search).has('first');   // 12-23 시험용: 플래너를 ?first=1로 열면 항상 처음 쓰는 사람처럼 저장 화면부터 보임
 const helperReady = () => { if (FIRST) return false; try { return localStorage.getItem(HELPER_READY) === '1'; } catch (e) { return false; } };
 let wizFixed = {}, wizAck = null, wizCut = false, wizHalt = false;   // v0.12 wizCut: 자동 스캔이 목록 끝까지 못 감, wizHalt: 그중 사용자가 끝내기를 누른 것이 아님
+let wizPart = null;   // v0.17 수동을 덜 읽고 끝냄: 그때의 coverage()
 let wizSaved = '';   // 12-23 보조 프로그램을 방금 받은 곳('바탕화면'·'다운로드 폴더'). 있으면 auto 단계가 저장 안내 대신 실행 안내를 보임
 let wizSeen = false;   // v0.15 자동: 아이템 화면을 한 번이라도 봤는지(그 전에는 캡처하지 않음)
 
@@ -679,6 +682,8 @@ const GUIDE_SAY = {
     '필터를 「소모품 + 선물」로 변경한 뒤, 맨 위부터 조금씩 멈추면서 내려 주십시오. 끝까지 내리셨다면 「스캔 끝내기」를 눌러 주십시오.'],
   review: ['process1', '으음, 헷갈리는 게 있어요. 확인해 주시겠어요?',
     '확실하지 않은 항목이 있습니다. 확인을 부탁드립니다.'],
+  part: ['process1', '아직 못 읽은 줄이 있어요! 「이어서 스캔」을 누르고 남은 줄을 읽어 주세요.', // v0.17 수동을 덜 읽고 끝냄
+    '아직 판독하지 못한 줄이 있습니다. 「이어서 스캔」을 누르고 남은 줄을 읽어 주십시오.'],
   stop: ['process1', '어라? 스캔이 중간에 멈췄어요. 「다시 스캔」을 눌러 주세요!',
     '스캔이 중간에 중단되었습니다. 「다시 스캔」을 눌러 주십시오.'],
   none: ['process1', '앗, 읽은 선물이 없어요. 아이템 인벤토리를 연 뒤, 「다시 스캔」을 눌러 주세요!',
@@ -737,7 +742,7 @@ function wizTell(step) {
 }
 // 단계 → 대사 이름. stop = 중간에 멈춤, helper = 보조 프로그램을 아직 안 써 봄 → 저장 안내, saved = 방금 받음 → 공유부터, run = 실행 안내
 function wizSay(step) {
-  if (step === 'review') return wizHalt ? 'stop' : step;
+  if (step === 'review') return wizHalt ? 'stop' : wizPart ? 'part' : step;
   if (step === 'get') return 'helper';
   if (step === 'share') return wizSaved ? 'saved' : step;
   if (step === 'nolist') return wiz.mode !== 'auto' ? 'nolistM' : wizSaved ? 'nolistS' : 'nolistA';
@@ -813,9 +818,10 @@ function wizShow(step, why) {
       n.oninput = () => { wizFixed[i.key] = n.value; };
       l.append(c, i.name || i.key, n); w.querySelector('.fix').append(l);
     }
-    const cut = r.other || r.gaps;
+    const cut = wiz.mode === 'manual' ? wizPart : r.other || r.gaps, some = r.sure.size + r.unsure.length;
     if (cut) { const p = document.createElement('p'); p.className = 'sub'; p.textContent = diag(); w.append(p); }
-    wizActs([...(wizHalt ? [['다시 스캔', wizAgain, true], ...(r.sure.size + r.unsure.length ? [['읽은 것만 반영', wizSend]] : [])] : [['플래너에 반영', wizSend, true], ['다시 스캔', wizAgain]]), ['전체 화면 보기', wizFull], ...(cut ? [['캡처 저장', saveAll]] : [])]);
+    if (wizPart) wizActs([track ? ['이어서 스캔', wizMore, true] : ['다시 스캔', wizAgain, true], ...(some ? [['읽은 것만 반영', wizSend]] : []), ...(track ? [['처음부터 다시', wizAgain]] : []), ['전체 화면 보기', wizFull], ['캡처 저장', saveAll]]);
+    else wizActs([...(wizHalt ? [['다시 스캔', wizAgain, true], ...(r.sure.size + r.unsure.length ? [['읽은 것만 반영', wizSend]] : [])] : [['플래너에 반영', wizSend, true], ['다시 스캔', wizAgain]]), ['전체 화면 보기', wizFull], ...(cut ? [['캡처 저장', saveAll]] : [])]);
   } else if (step === 'send') {
     w.innerHTML = '<h2>플래너에 반영하는 중…</h2>';
   } else if (step === 'done') {
@@ -826,6 +832,12 @@ function wizShow(step, why) {
     wizActs([['다시 보내기', wizSend, true], ['전체 화면 보기', wizFull]]);
   }
   wizProgress(); pipDraw();
+}
+// v0.17: 덜 읽은 수동 스캔을 이어서. 읽은 화면과 공유는 그대로 둠
+function wizMore() {
+  if (!track) { wizAgain(); return; }
+  document.body.classList.remove('wizfull');
+  wizPart = null; wizShow('manual'); pipOpen();
 }
 function wizFull() { document.body.classList.toggle('wizfull'); }
 function wizAgain() {
@@ -893,6 +905,37 @@ async function pipOpen() {
   };
   pipDraw();
 }
+// ── v0.17: 목록을 다 읽었는지 ──
+// 화면 하나로 전체 줄 수를 앎: 화면에 보이는 줄 수 ÷ 스크롤 막대 비율(선물이 아닌 줄도 포함). 실측 20줄 → 18.8~19.7. 막대가 없으면 null(목록이 한 화면에 다 들어감)
+function listRows(res) {
+  const b = res.bar, g = res.grid;
+  return b ? ((g.panel.b - g.panel.t + 1) / g.pY) / ((b.y1 - b.y0 + 1) / (b.t1 - b.t0 + 1)) : null;
+}
+// → { full, total 전체 줄 수, read 읽은 줄 수, miss 못 읽은 곳(up·down·mid), go 지금 스크롤할 방향, skip 건너뛰었는지 } 또는 null(읽은 화면이 없음)
+function coverage() {
+  const ok = shots.map((s, i) => i).filter(i => shots[i].res && shots[i].res.ok);
+  if (!ok.length) return null;
+  const last = ok[ok.length - 1], lastG = lastGroups.find(g => g.shots.includes(last));
+  if (!lastG) return null;
+  const bar = i => shots[i].res.bar, rows = i => listRows(shots[i].res);
+  const ref = bar(last) ? last : lastG.shots.filter(bar).pop();
+  if (ref == null) return { full: true, total: lastG.rows, read: lastG.rows };
+  // 필터를 바꾸면 전체 줄 수가 달라짐 → 지금 목록과 줄 수가 같은 화면만 셈
+  const now = rows(ref), tol = Math.max(1.5, now * .04), same = i => bar(i) && Math.abs(rows(i) - now) <= tol;
+  const list = lastGroups.map(g => ({ g, mine: g.shots.filter(same) })).filter(x => x.mine.length);
+  const est = Math.ceil(Math.max(...list.flatMap(x => x.mine.map(rows))));
+  const top = x => x.mine.some(i => bar(i).top), bottom = x => x.mine.some(i => bar(i).bottom);
+  const done = list.find(x => top(x) && bottom(x) && !x.g.gaps.length && x.g.rows >= now - tol);
+  if (done) return { full: true, total: done.g.rows, read: done.g.rows };
+  const cur = list.find(x => x.g === lastG), T = top(cur), B = bottom(cur), at = i => (bar(i).y0 - bar(i).t0) / (bar(i).t1 - bar(i).t0);
+  const prev = ok.filter(i => i < last && same(i)).pop(), up = prev != null && bar(last) && at(last) < at(prev);   // 방금 위로 올렸는지
+  const apart = prev != null && !cur.g.shots.includes(prev);   // 바로 앞 화면과 이어지지 않음
+  const go = T && !B ? 'down' : B && !T ? 'up' : apart ? (up ? 'down' : 'up') : up ? 'up' : 'down';
+  const anyT = list.some(top), anyB = list.some(bottom);
+  return { full: false, total: est, read: Math.min(est - 1, list.reduce((a, x) => a + x.g.rows, 0)), miss: !anyT ? 'up' : !anyB ? 'down' : 'mid', go,
+    skip: list.some(x => x !== cur && (go === 'up' ? Math.min(...x.mine.map(at)) < Math.min(...cur.mine.map(at)) : Math.min(...x.mine.map(at)) > Math.min(...cur.mine.map(at)))) && !(T && go === 'down' && apart && up) };
+}
+const covText = c => c.full ? `${c.total}줄 모두 읽음` : `약 ${c.total}줄 중 ${c.read}줄 읽음`;
 // 지금 할 일 → [표정, 아로나, 프라나]. 대사는 짧게(두 줄 안)
 function pipSay() {
   if (wiz.step === 'nolist') return ['process1', '게임에서 아이템 인벤토리를 열어 주세요!', '게임에서 아이템 인벤토리를 열어 주십시오.'];
@@ -901,27 +944,26 @@ function pipSay() {
   if (still && !still.done && ok.length) return ['process2', '화면이 멈추면 바로 읽을게요!', '화면이 멈추면 판독합니다.'];
   if (!ok.length) return ['start', '필터를 「소모품 + 선물」로 바꾸고, 목록을 맨 위로 올려 주세요!', '필터를 「소모품 + 선물」로 변경한 뒤, 목록을 맨 위로 올려 주십시오.'];
   if (!last.res || !last.res.ok) return ['process1', '아이템 목록이 안 보여요. 목록이 보이게 해 주세요!', '아이템 목록이 확인되지 않습니다. 목록이 보이게 해 주십시오.'];
-  const bar = last.res.bar, i = shots.length - 1, prev = shots.lastIndexOf(ok[ok.length - 2]);
-  // 바로 앞 화면과 이어지지 않음(너무 많이 내림). 맨 위 화면은 필터를 바꿔 새로 시작한 것이라 제외
-  if (prev >= 0 && bar && !bar.top && !lastGroups.some(g => g.shots.includes(i) && g.shots.includes(prev)))
-    return ['process1', '앗, 건너뛴 줄이 있어요. 조금만 다시 올려 주세요!', '건너뛴 줄이 있습니다. 조금 위로 올려 주십시오.'];
-  if (bar && !ok.some(s => s.res.bar && s.res.bar.top)) return ['process1', '맨 위부터 읽어야 해요. 목록을 맨 위로 올려 주세요!', '맨 위부터 판독해야 합니다. 목록을 맨 위로 올려 주십시오.'];
-  if (!bar || bar.bottom) return ['comp', '끝까지 읽었어요! 「스캔 끝내기」를 눌러 주세요.', '끝까지 판독했습니다. 「스캔 끝내기」를 눌러 주십시오.'];
+  const c = coverage();
+  if (!c) return ['process1', '아이템 목록이 안 보여요. 목록이 보이게 해 주세요!', '아이템 목록이 확인되지 않습니다. 목록이 보이게 해 주십시오.'];
+  if (c.full) return ['comp', '전부 읽었어요! 「스캔 끝내기」를 눌러 주세요.', '모두 판독했습니다. 「스캔 끝내기」를 눌러 주십시오.'];
+  if (c.go === 'up') return c.skip ? ['process1', '앗, 건너뛴 줄이 있어요. 두 줄쯤 겹치게 조금씩 올려 주세요!', '건너뛴 줄이 있습니다. 두 줄쯤 겹치게 조금씩 올려 주십시오.']
+    : ['process2', '위쪽을 아직 안 읽었어요. 두 줄쯤 겹치게 올려 주세요!', '위쪽을 아직 판독하지 않았습니다. 두 줄쯤 겹치게 올려 주십시오.'];
   if (ok.length === 1) return ['process2', '캡처 완료! 필터가 「소모품 + 선물」이면, 두 줄쯤 겹치게 내려 주세요!', '캡처 완료. 필터가 「소모품 + 선물」이면, 두 줄쯤 겹치게 내려 주십시오.'];
+  if (c.skip) return ['process1', '아래에 건너뛴 줄이 있어요. 두 줄쯤 겹치게 내려 주세요!', '아래에 건너뛴 줄이 있습니다. 두 줄쯤 겹치게 내려 주십시오.'];
   return ['process2', '캡처 완료! 두 줄쯤 겹치게 스크롤을 내려 주세요!', '캡처 완료. 두 줄쯤 겹치게 스크롤을 내려 주십시오.'];
 }
 function pipDraw() {   // 확인할 때마다(0.2초) 부름. 바뀐 것이 있을 때만 그림
   if (!pip) return;
   if (wiz.mode !== 'manual' || !['share', 'look', 'nolist', 'manual'].includes(wiz.step)) { const p = pip; pip = null; setTimeout(() => p.close()); return; }   // 버튼 처리가 끝난 뒤 닫음
-  const say = pipSay(), n = shots.filter(s => s.res && s.res.ok).length, last = shots[shots.length - 1], bar = last && last.res && last.res.ok && last.res.bar;
-  const pct = !n ? 0 : bar ? bar.bottom ? 100 : Math.min(99, Math.round((bar.y1 - bar.t0) / (bar.t1 - bar.t0) * 100)) : null;   // 화면 아래쪽이 목록의 어디쯤인지
-  const key = say[1] + n + '|' + pct;
+  const say = pipSay(), n = shots.filter(s => s.res && s.res.ok).length, cov = wiz.step === 'manual' ? coverage() : null, pct = !cov ? 0 : cov.full ? 100 : Math.round(cov.read / cov.total * 100);
+  const key = say[1] + n + '|' + (cov ? covText(cov) : '');
   if (key === pipKey) return;
   pipKey = key;
   const $p = id => pip.document.getElementById(id), abs = u => new URL(u, location.href).href;
   $p('m').textContent = say[PLANA ? 2 : 1];
-  $p('s').textContent = `캡처 완료 ${n}장` + (n && pct != null ? ` · 목록 ${pct === 100 ? "끝" : `약 ${pct}%`}` : '');
-  if (pct != null) $p('b').style.width = pct + '%';
+  $p('s').textContent = `캡처 ${n}장` + (cov ? ` · ${covText(cov)}` : '');
+  $p('b').style.width = pct + '%';
   $p('e').disabled = wiz.step !== 'manual' || !n;
   if ($p('f').dataset.f !== say[0]) { $p('f').dataset.f = say[0]; $p('f').src = abs(faceSrc(say[0])); $p('h').src = abs(faceSrc(say[0], 1)); }
 }
@@ -953,8 +995,8 @@ function wizLaunch() {
 function wizProgress() {
   if (wiz.step === 'auto' && shots.length >= 2) { setStatus(''); wizShow('scan'); return; }   // 첫 장은 고르자마자 찍히므로, 화면이 바뀐 두 번째부터 스캔 시작으로 봄
   const p = $('wProg'); if (!p) return;
-  const r = wizCollect();
-  p.textContent = shots.length ? `읽는 중 — 화면 ${shots.filter(s => s.res && s.res.ok).length}장, 선물 ${r.sure.size + r.unsure.length}종` : '아직 읽은 화면이 없습니다.';
+  const r = wizCollect(), cov = wiz.step === 'manual' && coverage();
+  p.textContent = shots.length ? `읽는 중 — 화면 ${shots.filter(s => s.res && s.res.ok).length}장, 선물 ${r.sure.size + r.unsure.length}종` + (cov ? ` · ${covText(cov)}` : '') : '아직 읽은 화면이 없습니다.';
 }
 function wizEnded() {   // 브라우저의 「공유 중지」를 눌렀을 때
   if (['auto', 'scan', 'manual'].includes(wiz.step)) wizFinish();
@@ -988,14 +1030,17 @@ function cutShort() {
 function wizFinish(byQuiet, asked) {   // asked: 사용자가 「지금까지 읽은 것으로 끝내기」를 누름
   readLast();
   wizCut = wiz.mode === 'auto' && cutShort(); wizHalt = wizCut && !asked;
-  if (track && !wizHalt) stopShare();   // v0.13: 중단이면 「다시 스캔」을 위해 공유를 유지
+  const cov = wiz.mode === 'manual' ? coverage() : null;
+  wizPart = cov && !cov.full ? cov : null; if (wizPart) wizCut = true;
+  if (track && !wizHalt && !wizPart) stopShare();   // v0.13: 중단이면 「다시 스캔」을 위해 공유를 유지. v0.17: 덜 읽은 수동도
   setStatus('');
   if (byQuiet || wizHalt) try { localStorage.setItem(HELPER_READY, '1'); } catch (e) {}
   const r = wizCollect();
-  if (!wizHalt && !r.sure.size && !r.unsure.length) { wizShow('none'); return; }
+  if (!wizHalt && !wizPart && !r.sure.size && !r.unsure.length) { wizShow('none'); return; }
   const why = [];
   if (wizHalt) why.push('스캔이 목록 끝까지 가기 전에 멈췄습니다. 아직 플래너에 반영하지 않았습니다.');
-  if (!wizHalt && (r.other || r.gaps)) why.push('캡처 사이에 이어지지 않는 구간이 있어 빠진 선물이 있을 수 있습니다. 되도록 다시 스캔해 주세요.');
+  if (wizPart) why.push(`전체 약 ${cov.total}줄 중 ${cov.read}줄만 읽었습니다. ${{ up: '위쪽', down: '아래쪽', mid: '중간' }[cov.miss]}에 아직 못 읽은 줄이 있습니다.`);
+  else if (wiz.mode !== 'manual' && !wizHalt && (r.other || r.gaps)) why.push('캡처 사이에 이어지지 않는 구간이 있어 빠진 선물이 있을 수 있습니다. 되도록 다시 스캔해 주세요.');
   if (r.unsure.length) why.push(`${r.unsure.length}종은 확실하지 않습니다. 그림과 수량을 확인하고 틀리면 고쳐 주세요(비우면 반영하지 않음).`);
   if (why.length) wizShow('review', why); else wizSend();
 }

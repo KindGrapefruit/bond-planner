@@ -1123,6 +1123,8 @@ const GUIDE_SAY = {
     '스캔 진행 중. 마우스를 움직이지 말아 주십시오. 중단하시려면 F10을 눌러 주십시오.'],
   manual: ['process2', '필터를 「소모품 + 선물」로 바꾸고, 맨 위부터 조금씩 멈추면서 내려 주세요. 다 내리셨으면 「스캔 끝내기」를 눌러 주세요!',
     '필터를 「소모품 + 선물」로 변경한 뒤, 맨 위부터 조금씩 멈추면서 내려 주십시오. 끝까지 내리셨다면 「스캔 끝내기」를 눌러 주십시오.'],
+  part: ['process1', '아직 못 읽은 줄이 있어요! 왼쪽 창에서 「이어서 스캔」을 누르고 남은 줄을 읽어 주세요.', // 12-26 수동을 덜 읽고 끝냄(스캐너 v0.17)
+    '아직 판독하지 못한 줄이 있습니다. 왼쪽 창에서 「이어서 스캔」을 누르고 남은 줄을 읽어 주십시오.'],
   stop: ['process1', '어라? 스캔이 중간에 멈췄어요. 왼쪽 창에서 「다시 스캔」을 눌러 주세요!',
     '스캔이 중간에 중단되었습니다. 왼쪽 창에서 「다시 스캔」을 눌러 주십시오.'],
   review: ['process1', '으음, 헷갈리는 게 있어요. 왼쪽 창에서 확인해 주시겠어요?',
@@ -1199,7 +1201,7 @@ function guideSay(step, now) { // now = 기다리지 않고 바로 표시(look �
   if (step === 'look' && !now) { lookTimer = setTimeout(() => guideSay('look', true), LOOK_WAIT); return; }
   if (!say || !d.open || !d.classList.contains('guide') || d.dataset.step === step && d.querySelector('.tx').textContent) return;
   d.dataset.step = step;
-  if (['nolistA', 'nolistS', 'nolistM', 'stop', 'review', 'none', 'fail'].includes(step)) seErr();
+  if (['nolistA', 'nolistS', 'nolistM', 'stop', 'part', 'review', 'none', 'fail'].includes(step)) seErr();
   const [face] = say, line = byTone(say[1], say[2]), text = ['right', 'overR'].includes(scanSide) ? line.replace('왼쪽 창', '오른쪽 창') : line, ch = d.querySelector('.ch'), bd = ch.querySelector('.bd'), src = sceneSrc(face);
   if (bd.getAttribute('src') !== src) { // 표정이 바뀔 때 살짝 튐
     bd.src = src; ch.querySelector('.hl').src = sceneSrc(face, 1);
