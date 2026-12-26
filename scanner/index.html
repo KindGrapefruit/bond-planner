@@ -13,6 +13,7 @@
      자동 = 보조 스크립트 v0.26(관리자 권한은 게임이 관리자 권한일 때만 요청). 웹은 exe를 직접 못 켜므로 exe가 첫 실행 때 등록한 주소(ba-gift-scan://)로 부름. -->
 <!-- v0.11: 결과·단계를 같은 사이트의 플래너에만 보냄(POST_TO, 다른 사이트가 이 페이지를 열어도 수량을 못 받게). 보조 프로그램 SHA-256과 완전히 지우는 방법 안내(HELPER_INFO). -->
 <!-- v0.12: 자동 스캔이 중간에 멈췄을 때(F10·Ctrl+F10·공유 중지) 7초 뒤 "스캔 완료"로 플래너에 보내던 문제 — 마지막 화면의 스크롤 막대가 맨 아래가 아니면 중단으로 보고 확인 화면(cutShort). -->
+<!-- v0.18 (12-26): 수동을 시작할 때 필터 설정 화면 그림(images/filter.jpg, 사용자 캡처)을 잠깐 보여 줌 — 글자를 안 읽어도 필터를 바꿔야 하는 것을 알게(사용자 요청). 이 창 가운데 + 안내 창(filterShow). 플래너도 같은 그림을 씀. -->
 <!-- v0.17 (12-26): 수동 완료 기준을 "맨 아래에 닿음" → "모든 줄을 읽음"으로(coverage). 맨 아래 한 장만 찍고 끝내도 완료로 보내던 문제(사용자 제기). 스크롤 막대 길이로 전체 줄 수를 알아내고,
      맨 위~맨 아래가 이어졌는지 봄. 덜 읽었으면 「이어서 스캔」·「읽은 것만 반영」(partial = 플래너가 0으로 바꿀지 묻지 않음). -->
 <!-- v0.16 (12-26): 수동 스캔 안내 창(항상 위에 뜨는 작은 창, Document PiP. Chrome·Edge만) — 게임이 앞에 있으면 스캐너·플래너 안내가 가려짐(사용자 요청). 캡처 장수·목록 위치·할 일과 「스캔 끝내기」.
@@ -137,7 +138,7 @@
 </head>
 <body>
 <header>
-  <h1><img id="halo" src="images/halo_a1.png" alt="">BlueArchive 인벤토리 스캐너 <small>시험판 v0.17 · 선물 종류·수량 인식</small></h1>
+  <h1><img id="halo" src="images/halo_a1.png" alt="">BlueArchive 인벤토리 스캐너 <small>시험판 v0.18 · 선물 종류·수량 인식</small></h1>
   <section id="guide" aria-label="안내"><div class="in"><div class="ch"><img class="bd" alt=""><img class="hl" alt=""></div><div class="say"><div class="nm"></div><p class="tx" role="status"></p></div></div></section>
   <section id="wiz" hidden></section>
   <div class="bar">
@@ -864,6 +865,7 @@ function wizMode(mode) {   // 스캔 시작
   still = null; lastPollAt = 0; polls = []; waits = []; better = 0; lastShotAt = Date.now();   // 고르는 동안 이미 멈춰 있던 화면도 새로 "멈춤"으로 보고 캡처하게
   wiz.mode = mode; wizSeen = false;
   wizShow(mode);
+  if (mode === 'manual') filterShow();
   if (mode === 'auto' && !wizSaved) wizLaunch();
 }
 // ── v0.16: 수동 스캔 안내 창 ──
@@ -904,6 +906,25 @@ async function pipOpen() {
     if (!['send', 'done'].includes(wiz.step)) try { window.focus(); if (window.name) p.open('', window.name); } catch (e) {}   // 확인할 것이 있으면 이 창을 앞으로
   };
   pipDraw();
+}
+// ── v0.18: 필터 설정 그림 ──
+// 게임의 「표시 설정」 창(1750×860으로 잘라 줄인 것)에서 소모품·선물만 밝게. box = 보일 부분. 이 창은 전체, 안내 창은 작아서 체크박스 쪽만. 플래너 filterShow와 같은 그림·위치
+const FILTER_MS = 5000;
+function filterSvg(box) {
+  const R = [[664, 380, 180, 92], [1006, 380, 156, 92]], hole = R.map(([x, y, w, h]) => `M${x} ${y}h${w}v${h}h${-w}z`).join('');
+  return `<svg viewBox="${box}" style="display:block;width:100%;height:100%"><image href="${new URL('images/filter.jpg', location.href).href}" width="1750" height="860"/>` +
+    `<path fill="#0a1e3c" fill-opacity=".5" fill-rule="evenodd" d="M0 0h1750v860h-1750z${hole}"/>` +
+    R.map(([x, y, w, h]) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="14" fill="none" stroke="#ff5c8a" stroke-width="9"><animate attributeName="stroke-width" values="7;15;7" dur="1s" repeatCount="indefinite"/></rect>`).join('') + '</svg>';
+}
+function filterShow() {   // 누르는 것을 막지 않고, 잠시 뒤 스스로 사라짐
+  const put = (doc, css, box) => {
+    const e = doc.createElement('div'); e.style.cssText = 'position:fixed;z-index:50;pointer-events:none;overflow:hidden;' + css; e.innerHTML = filterSvg(box);
+    doc.body.append(e);
+    e.animate([{ opacity: 0 }, { opacity: 1, offset: .06 }, { opacity: 1, offset: .84 }, { opacity: 0 }], { duration: FILTER_MS, fill: 'forwards' }).onfinish = () => e.remove();
+    setTimeout(() => e.remove(), FILTER_MS + 100);   // 게임에 가려진 창은 애니메이션이 멈출 수 있어 시간으로도 지움
+  };
+  put(document, 'left:50%;top:50%;width:min(92vw,900px);aspect-ratio:1750/860;transform:translate(-50%,-50%);border-radius:14px;box-shadow:0 12px 50px rgba(0,20,60,.55)', '0 0 1750 860');
+  if (pip) put(pip.document, 'inset:0;background:#fff', '305 218 1043 355');
 }
 // ── v0.17: 목록을 다 읽었는지 ──
 // 화면 하나로 전체 줄 수를 앎: 화면에 보이는 줄 수 ÷ 스크롤 막대 비율(선물이 아닌 줄도 포함). 실측 20줄 → 18.8~19.7. 막대가 없으면 null(목록이 한 화면에 다 들어감)
