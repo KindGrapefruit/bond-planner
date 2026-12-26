@@ -1,4 +1,7 @@
 // ◇ inventory_scanner/student_detail.js : 학생 상세 화면(한 명씩 넘기기)에서 이름·인연 랭크·노란 별 수 읽기 (student_scan.js 다음에 불러옴)
+// v0.9: 걸린 시간(result().ms) = 첫 학생을 확정한 때부터 마지막 학생까지. 10초 넘게 비면(멈췄다 이어 함) 그 시간은 뺌
+// v0.8: 이름을 확정하기 전에 구분(STRIKER·SPECIAL)·공격 색·방어 색이 그 학생과 맞는지도 확인(사용자 결정). 하나라도 다르면 '못 읽음'으로 돌림 → 플래너에 아직 없는 새 학생이 비슷한 이름의 학생으로 확정되던 문제를 줄임
+//       색을 못 알아본 항목은 비교하지 않음(그 전과 같음). 셋이 모두 같은 학생끼리는 여전히 구분하지 못함
 // v0.7: 한 번 못 읽으면 뒤의 학생도 줄줄이 못 읽던 문제(사용자 시험: 레이~미사키 등 44명 연속). 넘어가는 순간의 화면에서 하트를 2~3px 어긋난 자리로 기억하면 그 자리를 계속 썼음
 //       → 자리는 모두 확실하게 읽었을 때만 기억하고, 기억한 자리로 못 읽으면 하트부터 다시 찾음
 // v0.6: 최소 폭 800 → 1000. 실제 818 창에서 59명 중 31명을 못 읽었고, 캡처를 폭 800대로 줄인 시험에서 랭크 43을 11로 확정한 일도 있음(1000 이상은 정상). 작은 창은 보조 프로그램 v0.32가 스캔 동안 키움
@@ -9,7 +12,7 @@
 // v0.2: 이름이 조금 좁게 그려진 화면도 읽음(실제 게임 창에서 이로하(수영복)를 못 읽던 문제)
 // v0.1: 사용
 //     await BAStudent.loadFont();
-//     r = BADetail.read(canvas, names, layout)   // layout = 앞 화면의 r.layout(없어도 됨)
+//     r = BADetail.read(canvas, names, layout, done, types)   // types = Map(이름 → '1RB' 같은 값, 플래너 data.js의 t. 없으면 색을 확인하지 않음), layout = 앞 화면의 r.layout(없어도 됨)
 //       r: { ok, why, name, sure, guess, rank, star, layout, key, pic() }
 //         why   읽지 못한 까닭: 'small'(창 폭 1000 미만) 'view'(상세 화면이 아님)
 //         sure  이름·랭크·별을 모두 믿을 수 있음. false면 name은 null이고 guess에 가장 비슷한 이름
@@ -88,6 +91,22 @@ function readName(img, names, x, y, k, star) {
   if (long.length) for (const s of LONG) { const c = go(s, long); if (nameOk(c) === nameOk(b) ? c.score + c.weak > b.score + b.weak : nameOk(c)) b = c; }
   return b;
 }
+// v0.8 타입: '1RB' = 구분(1 STRIKER·2 SPECIAL) + 공격 색 + 방어 색. 못 알아본 자리는 '?'
+//   색은 영상(전체 화면)과 창 캡처에서 잰 값의 가운데(둘의 차이는 채널당 15 안팎)
+const PLATE = { R: [152, 8, 7], Y: [193, 135, 1], B: [30, 108, 157], P: [160, 83, 171], T: [19, 121, 115] }, ROLE = { 1: [249, 80, 40], 2: [12, 119, 245] };
+const BOX = { role: [470, 10, 566, 38], atk: [255, 105, 362, 143], def: [243, 161, 350, 199] };   // 하트 왼쪽 위에서부터
+function vote(img, x, y, k, box, set, near, min) {   // 가까운 색의 점을 세어 가장 많은 것. 넓이의 min보다 적거나 2등이 1등의 1/4을 넘으면 '?'
+  const { width: w, height: h, data: d } = img, x0 = Math.round(x + box[0] * k), x1 = Math.min(w, Math.round(x + box[2] * k)), y0 = Math.round(y + box[1] * k), y1 = Math.min(h, Math.round(y + box[3] * k)), ks = Object.keys(set), n = ks.map(() => 0);
+  let all = 0;
+  for (let j = y0; j < y1; j++) for (let i = x0; i < x1; i++) {
+    const p = (j * w + i) * 4; all++;
+    for (let q = 0; q < ks.length; q++) { const c = set[ks[q]]; if (Math.abs(d[p] - c[0]) <= near && Math.abs(d[p+1] - c[1]) <= near && Math.abs(d[p+2] - c[2]) <= near) { n[q]++; break; } }
+  }
+  const top = Math.max(...n), i = n.indexOf(top), rest = Math.max(0, ...n.filter((_, q) => q !== i));
+  return all && top >= all * min && rest * 4 <= top ? ks[i] : '?';
+}
+const readType = (img, x, y, k) => vote(img, x, y, k, BOX.role, ROLE, 40, 0.04) + vote(img, x, y, k, BOX.atk, PLATE, 30, 0.35) + vote(img, x, y, k, BOX.def, PLATE, 30, 0.35);
+const typeFit = (a, b) => typeof b !== 'string' || b.length !== 3 || [0, 1, 2].every(i => a[i] === '?' || b[i] === '?' || a[i] === b[i]);
 function keyOf(img, x, y, k) {     // 이름·랭크 줄을 가로 60 × 세로 6칸으로
   const { width: w, height: h, data: d } = img, v = new Uint8Array(360); let i = 0;
   for (let j = 0; j < 6; j++) for (let c = 0; c < 60; c++) {
@@ -101,7 +120,7 @@ const same = (a, b) => { if (!a || !b) return false; let s = 0, big = 0; for (le
 
 const NAME = { score: 0.9, weak: 0.7, sep: 0.4 }, RANK = { score: 0.6, sep: 0.45, gap: 0.03 };
 const nameOk = n => n.score >= NAME.score && n.weak >= NAME.weak && n.sep >= NAME.sep;
-function read(canvas, names, prev, done) {   // done: 이미 확정한 화면의 key. 같은 화면이면 비교하지 않고 { skip: true }
+function read(canvas, names, prev, done, types) {   // done: 이미 확정한 화면의 key. 같은 화면이면 비교하지 않고 { skip: true }
   const w = canvas.width, h = canvas.height;
   if (w < MIN_W) return { ok: false, why: 'small' };
   // 정보 칸은 왼쪽 아래 → 그 부분만 봄
@@ -118,12 +137,13 @@ function read(canvas, names, prev, done) {   // done: 이미 확정한 화면의
     if (b.n.score < 0.88) for (const t of [0.95, 0.975, 1, 1.025, 1.05]) { const c = look(e.x, e.y, kw * e.q * t); if (c.v > b.v + 0.05) b = c; }
     if (b.r.score >= RANK.score && (!at || b.v > at.v)) at = b;
   }
-  if (!at) return lay ? read(canvas, names, null) : { ok: false, why: 'view' };
+  if (!at) return lay ? read(canvas, names, null, null, types) : { ok: false, why: 'view' };
   const { x, y, k, r, star, n } = at;
   const rankSure = r.score >= RANK.score && r.sep >= RANK.sep && r.score - r.secondScore >= RANK.gap, nameSure = nameOk(n);
-  const rank = rankSure ? +r.text : null, stars = star.sure ? star.n : null, fit = rank == null || stars == null || rank <= CAP[stars], sure = nameSure && rankSure && star.sure && fit;
-  if (lay && !sure) { const again = read(canvas, names, null); if (again.ok && (again.sure || again.info.n.score + again.info.r.score > at.v)) return again; }   // v0.7
-  return { ok: true, sure, name: sure ? n.text : null, guess: n.text, rank, star: stars, layout: sure ? { w, h, x, y, k } : null, key: keyOf(img, x, y, k), info: { n, r, star, nameSure, rankSure, fit },
+  const rank = rankSure ? +r.text : null, stars = star.sure ? star.n : null, fit = rank == null || stars == null || rank <= CAP[stars], seen = nameSure && rankSure && star.sure && fit;
+  const type = readType(img, x, y, k), typeOk = !types || typeFit(type, types.get(n.text)), sure = seen && typeOk;   // v0.8
+  if (lay && !seen) { const again = read(canvas, names, null, null, types); if (again.ok && (again.sure || again.info.n.score + again.info.r.score > at.v)) return again; }   // v0.7
+  return { ok: true, sure, name: sure ? n.text : null, guess: n.text, rank, star: stars, layout: sure ? { w, h, x, y, k } : null, key: keyOf(img, x, y, k), info: { n, r, star, nameSure, rankSure, fit, type, typeOk },
     pic: () => { const c = document.createElement('canvas'); c.width = 280; c.height = 30; c.getContext('2d').drawImage(canvas, x - 8 * k, oy + y - 8 * k, 523 * k, 56 * k, 0, 0, 280, 30); return c.toDataURL('image/webp', .8); } };
 }
 
@@ -131,10 +151,13 @@ function read(canvas, names, prev, done) {   // done: 이미 확정한 화면의
 // 같은 화면이 두 번(또는 CONFIRM ms 동안 그대로) 읽혀야 받아들임: 넘어가는 순간의 섞인 화면을 거르기 위해
 const GAP = 700;       // v0.5: 이보다 오래 상세 화면이 안 보이면 한 바퀴를 새로 셈(넘어가는 순간의 섞인 화면은 훨씬 짧음)
 const CONFIRM = 120;   // v0.4: 250 → 120
+const PAUSE = 10000;   // v0.9
 function session() {
+  let spent = 0, tick = null;
   const got = new Map(), order = [], passed = new Set(), clash = new Map(), unread = [];   // passed: 한 번만 스치고 확정 못 한 이름
   let pend = null, last = null, lap = false, laps = 0, idleRun = 0, fast = 0, gone = null, run = [];       // run: 이번 바퀴에서 읽은 순서(이름)
-  function take() {
+  function take(now) {
+    if (tick != null && now - tick <= PAUSE) spent += now - tick; tick = now;
     const r = pend.r; pend.done = true;
     if (!r.sure) {
       if (!unread.some(u => same(u.key, r.key))) unread.push({ key: r.key, guess: r.guess, rank: r.rank, star: r.star, pic: r.pic() });
@@ -157,7 +180,7 @@ function session() {
     if (gone != null) { if (now - gone >= GAP) run = [], last = null, idleRun = 0; gone = null; }
     if (pend && same(pend.r.key, r.key)) {
       if (pend.done) return { state: 'same', r: pend.r };
-      if (r.sure === pend.r.sure && r.guess === pend.r.guess && r.rank === pend.r.rank && r.star === pend.r.star) return take();
+      if (r.sure === pend.r.sure && r.guess === pend.r.guess && r.rank === pend.r.rank && r.star === pend.r.star) return take(now);
       pend = { r, at: now, done: false }; return { state: 'wait' };
     }
     if (pend && !pend.done && pend.r.sure && !got.has(pend.r.name)) { passed.add(pend.r.name); fast = now; }
@@ -165,9 +188,9 @@ function session() {
     return { state: 'wait' };
   }
   // 화면이 멈춰 새 프레임이 안 오는 동안에도 확정되게(부르는 쪽이 주기적으로)
-  const idle = now => pend && !pend.done && now - pend.at >= CONFIRM ? take() : null;
+  const idle = now => pend && !pend.done && now - pend.at >= CONFIRM ? take(now) : null;
   return { add, idle, get doneKey() { return pend && pend.done ? pend.r.key : null; }, get count() { return got.size; }, get lap() { return lap; }, get laps() { return laps; }, get passed() { return [...passed]; }, get unread() { return unread.length; }, get clash() { return clash.size; }, tooFast: now => fast && now - fast < 1500,
-    result: () => ({ lap, students: order.filter(n => !clash.has(n)).map(n => ({ name: n, ...got.get(n) })), passed: [...passed], clash: [...clash].map(([name, v]) => ({ name, values: v })), unread: unread.map(({ guess, rank, star, pic }) => ({ guess, rank, star, pic })) }) };
+    result: () => ({ lap, ms: Math.round(spent), students: order.filter(n => !clash.has(n)).map(n => ({ name: n, ...got.get(n) })), passed: [...passed], clash: [...clash].map(([name, v]) => ({ name, values: v })), unread: unread.map(({ guess, rank, star, pic }) => ({ guess, rank, star, pic })) }) };
 }
 root.BADetail = { read, session, same, hearts, MIN_W, CAP };
 })((typeof window !== 'undefined' ? window : globalThis).BAStudent, typeof window !== 'undefined' ? window : globalThis);

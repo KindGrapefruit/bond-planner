@@ -8,10 +8,13 @@
 //   글로벌 미출시는 jp:1(한국 출시되면 자동으로 빠짐). 랭크별 XP·성급 상한은 SchaleDB에 없어 solver.js 고정값 그대로.
 //   아티팩트(claude.ai)에서는 외부 fetch가 막혀 항상 내장본. SchaleDB는 CORS *.
 (function () {
-  const KEY = 'bondPlanner.live', VER = 1, DAY = 864e5, BASE = 'https://schaledb.com/data/kr/';
+  const KEY = 'bondPlanner.live', VER = 2, DAY = 864e5, BASE = 'https://schaledb.com/data/kr/';
   const BUILT = '2026-12-20'; // 내장본(data.js) 만든 날 — data.js를 다시 만들면 같이 바꿈
   const COMMON = ['BC', 'Bc', 'ew']; // SchaleDB config CommonFavorItemTags
   const STAT = { AttackPower: 'atk', MaxHP: 'hp', HealPower: 'healing', DefensePower: 'def' }, ORDER = ['atk', 'hp', 'healing', 'def'];
+  // 12/27(사용자 요청): t = 학생 스캔이 이름을 잘못 읽지 않았는지 확인하는 값. 구분(1 스트라이커·2 스페셜) + 공격 색 + 방어 색, 인게임 색 기준(R 빨강·Y 노랑·B 파랑·P 보라·T 청록. 분해 공격은 복합장갑과 같은 색), 모르는 타입은 ?. VER 1 → 2는 이 값이 없는 저장본을 버리려고
+  const SQ = { Main: '1', Support: '2' }, ATK = { Explosion: 'R', Pierce: 'Y', Mystic: 'B', Sonic: 'P', Chemical: 'T' }, DEF = { LightArmor: 'R', HeavyArmor: 'Y', Unarmed: 'B', ElasticArmor: 'P', CompositeArmor: 'T' };
+  const typeOf = s => (SQ[s.SquadType] || '?') + (ATK[s.BulletType] || '?') + (DEF[s.ArmorType] || '?');
   const D = window.BOND_DATA;
   if (!D) return;
   const BUILTIN = D.chars;
@@ -50,7 +53,7 @@
     for (const c of BUILTIN) {
       const s = byId.get(c.i); seen.add(c.i);
       if (!s) { out.push(c); continue; } // SchaleDB에서 빠진 학생은 내장본 값 유지
-      const o = { b: c.b, n: c.n, i: c.i, s: c.s, st: stats(s), sr: pref(s, srI), ssr: pref(s, ssrI) };
+      const o = { b: c.b, n: c.n, i: c.i, s: c.s, t: typeOf(s), st: stats(s), sr: pref(s, srI), ssr: pref(s, ssrI) };
       if (!rel(s)[1]) o.jp = 1;
       out.push(o);
     }
@@ -60,7 +63,7 @@
     for (const s of fresh) {
       const alt = (s.FavorAlts || []).map(a => out.find(c => c.i === a)).find(Boolean);
       const b = alt ? alt.b : s.Name.replace(/\(.*\)$/, ''); // 계열: 기존 학생의 이격이면 그 계열, 아니면 괄호 앞 이름(add.ps1과 같음)
-      const o = { b, n: s.Name, i: s.Id, s: s.Name, st: stats(s), sr: pref(s, srI), ssr: pref(s, ssrI) };
+      const o = { b, n: s.Name, i: s.Id, s: s.Name, t: typeOf(s), st: stats(s), sr: pref(s, srI), ssr: pref(s, ssrI) };
       if (!rel(s)[1]) o.jp = 1;
       let pos = -1; out.forEach((c, k) => { if (c.b === b) pos = k + 1; });
       if (pos < 0) { pos = out.findIndex(c => c.b > b); if (pos < 0) pos = out.length; }

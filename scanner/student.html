@@ -1,6 +1,13 @@
 <!DOCTYPE html>
 <!-- ◇ inventory_scanner/student.html : 학생 스캔(인연 랭크·성급). 선물 플래너의 「학생 스캔」이 여는 창 -->
 <!-- v0.1 (12-27): 학생 상세 화면을 오른쪽 화살표로 한 명씩 넘기면 이름·랭크·노란 별을 읽어 플래너로 보냄(사용자 결정: 목록 스크롤 → 페이지 넘기기).
+v0.12 (12-27): 자동 스캔을 F10으로 멈추거나 게임 창을 벗어나면 "중단"으로 알아봄(step 'halt', 사용자 제기). 전에는 계속 진행 중이라고 했음. exe는 그대로.
+v0.11 (12-27): 게임 위 띠의 문구를 웹에서 바꿀 수 있게(BAND_TEXT → 창 제목, exe v0.35).
+v0.10 (12-27): 카드 설명·상태·경고도 아로나·프라나 말투로 나눔(say2, 사용자 요청). 버튼 이름은 그대로.
+v0.9 (12-27): 읽은 학생의 ♥★를 💗⭐로(사용자 요청).
+v0.8 (12-27): 선물 스캔과 진행 순서·표기를 맞춤(사용자 요청) — 단계 번호 1~4, 「이어서 스캔」·「읽은 것만 반영」, 보내기·실패 문구. 자동 스캔이 시작되면 실행 안내 대신 진행 화면. 「이미 받음」을 누르면 "다운로드했어요"라고 하지 않음.
+v0.7 (12-27): 자동은 한 명마다 나던 캡처 소리를 없앰(사용자 결정: 250번 넘게 울려 시끄러움. 완료 소리만). 수동은 넘겨도 된다는 신호라 그대로.
+v0.6 (12-27): 플래너가 보낸 학생별 구분·공격·방어 타입(types)으로 이름을 한 번 더 확인(student_detail.js v0.8). 예전 플래너가 types를 안 보내면 확인하지 않음.
 v0.5 (12-27): 작은 게임 창 — 자동은 보조 프로그램 v0.32가 스캔하는 동안만 키움(그 전에는 "창이 작다"고 하지 않음). 수동은 최소 폭 1000.
 v0.4 (12-27): 자동은 학생 목록에서 시작(보조 프로그램 v0.28이 필터를 초기화하고 첫 학생부터 넘김) → 안내 문구 변경. 수동은 그대로 상세 화면에서 시작.
 v0.3 (12-27): 넘기기를 빠르게(사용자 결정) — 화면 공유 초당 10 → 20장, 확인 간격 0.2 → 0.1초. 같은 화면이 두 번 읽혀야 확정하는 것은 그대로.
@@ -94,6 +101,7 @@ const GUIDE_SAY = {
     '보조 프로그램 호출 중. 브라우저에서 「열기」를 눌러 주십시오. 실행되지 않으면 「다시 받기」를 눌러 주십시오.'],
   auto: ['process2', '열심히 읽고 있어요! 게임 창은 잠시만 그대로 두세요. 멈추고 싶으시면 F10을 눌러 주세요.',
     '스캔 진행 중. 게임 창을 그대로 두어 주십시오. 중단하려면 F10을 눌러 주십시오.'],
+  halt: ['process1', '어라? 스캔이 중간에 멈췄어요. 「자동 넘기기 시작」을 누르시면 보던 학생부터 이어서 읽을게요!', '스캔이 중간에 중단되었습니다. 「자동 넘기기 시작」을 누르시면 보던 학생부터 이어서 판독합니다.'],
   wait: ['process2', '준비하고 있어요. 잠시만 기다려 주세요!', '준비 중. 잠시 기다려 주십시오.'],
   share: ['start', '「게임 창 선택」을 눌러 주세요!', '대기 중. 「게임 창 선택」을 눌러 주십시오.'],
   picker: ['start', '「창(Window)」 탭에서 BlueArchive를 고르고 「공유」를 눌러 주세요! 목록에 없으면 작업 표시줄에서 게임을 한 번 눌러 주세요.',
@@ -141,7 +149,7 @@ function guideSay(step) {
 }
 
 // ── 단계 화면 ──
-let step = '', names = null, S = null, layout = null, last = null, lookAt = 0;   // last: 마지막으로 읽은 결과(안내용)
+let step = '', names = null, types = null, S = null, layout = null, last = null, lookAt = 0;   // last: 마지막으로 읽은 결과(안내용)
 function acts(list) {   // [글자, 할 일, 주 버튼 여부]
   const box = document.createElement('div'); box.className = 'act';
   for (const [label, fn, main] of list) { const b = document.createElement('button'); b.type = 'button'; b.textContent = label; if (main) b.className = 'primary'; b.onclick = fn; box.append(b); }
@@ -151,29 +159,29 @@ function acts(list) {   // [글자, 할 일, 주 버튼 여부]
 const HELPER_URL = 'scan_helper.exe', HELPER_PROTO = 'ba-gift-scan://student';
 const HELPER_READY = 'baScan.studentReady';     // '1' = 학생 자동 넘기기를 해 본 적 있음(v0.27 이상이 등록돼 있음). 선물 쪽 표시(baScan.helperReady)는 예전 exe일 수 있어 따로 둠
 // 받은 파일이 원본인지 확인하는 값. exe를 다시 컴파일하면 bond_planner/tools/sync_scanner.ps1이 고침(손으로 고치지 말 것)
-const HELPER_SHA = 'F3B54852EECE131A4EDBCD97DFD9CE0C1BF37AA88C33CBE9BC303A0668F68DA4';
+const HELPER_SHA = 'BFC2F6E71C8D3581257ACC3D0D418CDB5E78523C6F132EDC5A089A41255F97F0';
 const HELPER_INFO = '<details class="hinfo"><summary>파일 확인 · 완전히 지우는 방법</summary>' +
-  `<p><b>원본 확인</b>: PowerShell에서 <code>Get-FileHash 파일경로</code>를 실행한 값이 아래와 같으면 원본입니다.<br>SHA-256 <code>${HELPER_SHA}</code></p>` +
-  '<p><b>지우기</b>: 스캔이 끝나면 scan_helper.exe를 지우셔도 됩니다. Windows에 등록된 실행 주소까지 지우려면 명령 프롬프트에서 아래를 실행해 주세요.<br><code>reg delete "HKCU\\Software\\Classes\\ba-gift-scan" /f</code></p></details>';
-let auto = false, saved = '', called = false, autoFrom = 0;   // saved: 방금 받은 곳, called: 주소로 불렀음, autoFrom: 부르기 전까지 읽은 순번
+  `<p><b>원본 확인</b>: PowerShell에서 <code>Get-FileHash 파일경로</code>를 실행한 값이 아래와 같으면 ${say2('원본이에요', '원본입니다')}.<br>SHA-256 <code>${HELPER_SHA}</code></p>` +
+  '<p><b>지우기</b>: ' + say2('스캔이 끝나면 scan_helper.exe를 지우셔도 괜찮아요. Windows에 등록된 실행 주소까지 지우시려면 명령 프롬프트에서 아래를 실행해 주세요.', '스캔 후에는 scan_helper.exe를 삭제하셔도 됩니다. Windows에 등록된 실행 주소까지 삭제하려면 명령 프롬프트에서 아래를 실행해 주십시오.') + '<br><code>reg delete "HKCU\\Software\\Classes\\ba-gift-scan" /f</code></p></details>';
+let auto = false, saved = '', called = false, autoFrom = 0, seqAt = 0;   // seqAt: 마지막으로 순번이 오른 시각(v0.12), saved: 방금 받은 곳, called: 주소로 불렀음, autoFrom: 부르기 전까지 읽은 순번
 const helperReady = () => { try { return localStorage.getItem(HELPER_READY) === '1'; } catch (e) { return false; } };
 const over = () => S && S.lap && (!S.passed.length || auto && S.laps >= 2);   // 자동은 놓친 학생이 있어도 두 바퀴까지만
-function launch() { called = true; autoFrom = seq; guideSay('call'); location.href = HELPER_PROTO; }   // 등록 안 된 주소면 브라우저가 무시함(이 페이지는 그대로)
+function launch() { called = true; autoFrom = seq; seqAt = Date.now(); if (step === 'halt') show('read'); guideSay('call'); location.href = HELPER_PROTO; }   // 등록 안 된 주소면 브라우저가 무시함(이 페이지는 그대로)
 // 바탕화면에 저장(선물 스캐너 wizSave와 같은 방식). 저장 창을 못 쓰는 브라우저면 일반 다운로드
 async function saveHelper() {
   const say = (t, warn) => { const p = $('msg'); if (p) { p.textContent = t; p.className = warn ? 'warn' : ''; } };
-  if (location.protocol === 'file:') { say('파일로 직접 연 페이지에서는 보조 프로그램을 받을 수 없습니다. 웹 주소(http)로 열어 주세요.', true); return; }
+  if (location.protocol === 'file:') { say(say2('파일로 직접 연 페이지에서는 보조 프로그램을 받을 수 없어요. 웹 주소(http)로 열어 주세요!', '파일로 직접 연 페이지에서는 보조 프로그램을 받을 수 없습니다. 웹 주소(http)로 열어 주십시오.'), true); return; }
   const next = where => { saved = where; called = false; show(track ? 'read' : 'share'); };
-  const plain = why => { const a = document.createElement('a'); a.href = HELPER_URL; a.download = 'scan_helper.exe'; a.click(); next('다운로드 폴더'); say((why ? `바탕화면에 바로 저장하지 못했습니다(${why.name}: ${why.message}). ` : '') + '다운로드 폴더에 scan_helper.exe를 받습니다.', !!why); };
+  const plain = why => { const a = document.createElement('a'); a.href = HELPER_URL; a.download = 'scan_helper.exe'; a.click(); next('다운로드 폴더'); say((why ? `바탕화면에 바로 저장하지 못했${say2('어요', '습니다')}(${why.name}: ${why.message}). ` : '') + say2('다운로드 폴더에 scan_helper.exe를 받을게요.', '다운로드 폴더에 scan_helper.exe를 받습니다.'), !!why); };
   if (!window.showSaveFilePicker) return plain();
   let file;
   try { file = await showSaveFilePicker({ suggestedName: 'scan_helper.exe', startIn: 'desktop' }); }
-  catch (e) { if (e.name === 'AbortError') say('저장이 취소되었습니다.', true); else plain(e); return; }
+  catch (e) { if (e.name === 'AbortError') say(say2('저장이 취소됐어요.', '저장이 취소되었습니다.'), true); else plain(e); return; }
   try {
     say('받는 중…');
     const r = await fetch(HELPER_URL); if (!r.ok) throw new Error(r.status);
     const out = await file.createWritable(); await out.write(await r.blob()); await out.close();
-    next('바탕화면'); say(`${file.name} 파일을 저장했습니다.`);
+    next('바탕화면'); say(`${file.name} 파일을 저장했${say2('어요!', '습니다.')}`);
   } catch (e) {
     try { if (file.remove && !(await file.getFile()).size) await file.remove(); } catch (x) {}   // 저장 창이 만든 빈 파일 치우기
     plain(e);
@@ -183,7 +191,7 @@ async function saveHelper() {
 function sayOf(s) {
   if (!auto) return s;
   if (s === 'lap') return 'auto';
-  if (s === 'share' && saved) return 'saved';
+  if (s === 'share' && saved && saved !== '저장한 곳') return 'saved';   // '저장한 곳' = 「이미 받음」을 눌렀음 → 방금 받은 것처럼 말하지 않음
   if (s === 'small') return seq > autoFrom + 1 ? 'auto' : called ? 'call' : 'run';   // v0.5: 자동은 보조 프로그램이 창을 키움
   if (s === 'read' || s === 'lapmiss' || s === 'nolist' && seq <= autoFrom + 1) return seq > autoFrom + 1 ? 'auto' : called ? 'call' : 'run';
   return s;
@@ -193,63 +201,87 @@ function show(s) {
   const w = $('wiz');
   if (s === 'wait') w.innerHTML = '<h2>준비 중…</h2>';
   else if (s === 'mode') {
-    w.innerHTML = '<h2>스캔 방법</h2><div class="pick"><button id="bAuto"><b>자동</b>보조 프로그램이 끝까지 넘겨 줍니다 (Windows, 250명에 약 2~3분)</button>' +
-      '<button id="bManual"><b>수동</b>직접 넘기면 한 명씩 읽습니다</button></div>';
+    w.innerHTML = '<h2>1. 스캔 방법</h2><div class="pick"><button id="bAuto"><b>자동</b>' + say2('보조 프로그램이 끝까지 넘겨 드려요', '보조 프로그램이 끝까지 넘깁니다') + ' (Windows, 250명에 약 2~3분)</button>' +
+      '<button id="bManual"><b>수동</b>' + say2('직접 넘겨 주시면 한 명씩 읽을게요', '직접 넘기시면 한 명씩 판독합니다') + '</button></div>';
     $('bAuto').onclick = () => { auto = true; show(helperReady() || saved ? 'share' : 'get'); };
     $('bManual').onclick = () => { auto = false; show('share'); };
     $('bAuto').focus();
   } else if (s === 'get') {
-    w.innerHTML = '<h2>보조 프로그램 받기</h2><p>학생을 대신 넘겨 주는 보조 프로그램을 <b>바탕화면에 저장</b>합니다. 실행은 게임 화면을 공유한 뒤에 합니다.</p>' +
-      '<p>선물 스캔에서 쓰는 것과 같은 파일이지만, <b>예전에 받은 것(scroll_helper.exe)은 학생을 넘기지 못합니다</b>. 예전 파일은 지우셔도 됩니다.</p>' +
-      '<p class="sub">설치 과정 없는 파일 하나입니다. 다음에 이 페이지에서 바로 켤 수 있도록 Windows에 실행 주소(ba-gift-scan)만 등록합니다.</p>' + HELPER_INFO + '<p id="msg" role="status"></p>';
+    w.innerHTML = '<h2>보조 프로그램 받기</h2><p>' + say2('학생을 대신 넘겨 주는 보조 프로그램을 <b>바탕화면에 저장</b>할게요. 실행은 게임 화면을 공유한 뒤에 해요!', '학생을 대신 넘기는 보조 프로그램을 <b>바탕화면에 저장</b>합니다. 실행은 게임 화면을 공유한 뒤에 합니다.') + '</p>' +
+      '<p>' + say2('선물 스캔에서 쓰는 것과 같은 파일이지만, <b>예전에 받으신 것(scroll_helper.exe)은 학생을 못 넘겨요</b>. 예전 파일은 지우셔도 괜찮아요.', '선물 스캔에서 쓰는 것과 같은 파일이지만, <b>예전에 받으신 것(scroll_helper.exe)은 학생을 넘기지 못합니다</b>. 예전 파일은 삭제하셔도 됩니다.') + '</p>' +
+      '<p class="sub">' + say2('설치 과정 없는 파일 하나예요. 다음에 이 페이지에서 바로 켤 수 있도록 Windows에 실행 주소(ba-gift-scan)만 등록해요.', '설치 과정이 없는 단일 파일입니다. 다음에 이 페이지에서 바로 실행할 수 있도록 Windows에 실행 주소(ba-gift-scan)만 등록합니다.') + '</p>' + HELPER_INFO + '<p id="msg" role="status"></p>';
     acts([['바탕화면에 다운로드', saveHelper, true], ['scan_helper.exe를 이미 받음', () => { saved = '저장한 곳'; show('share'); }], ['방법 다시 고르기', () => show('mode')]]);
   } else if (s === 'share') {
-    w.innerHTML = '<h2>1. 게임 화면 공유</h2><p>버튼을 누르면 뜨는 창에서 <b>BlueArchive</b>를 골라 「공유」를 누르시면 됩니다.</p>' +
-      '<p class="sub"><b>목록에 게임이 없으면</b> 작업 표시줄에서 게임을 한 번 눌러 주세요. 최소화된 게임은 목록에 나오지 않습니다.</p>' +
-      '<p class="sub">화면은 이 브라우저 안에서만 읽고 어디로도 보내지 않습니다.</p><p id="msg" class="warn" role="status"></p>';
+    w.innerHTML = '<h2>2. 게임 화면 공유</h2><p>' + say2('버튼을 누르면 뜨는 창에서 <b>BlueArchive</b>를 고르고 「공유」를 눌러 주세요!', '버튼을 누르면 나타나는 창에서 <b>BlueArchive</b>를 선택한 뒤 「공유」를 눌러 주십시오.') + '</p>' +
+      '<p class="sub"><b>목록에 게임이 없으면</b> ' + say2('작업 표시줄에서 게임을 한 번 눌러 주세요. 최소화된 게임은 목록에 안 나와요.', '작업 표시줄에서 게임을 한 번 눌러 주십시오. 최소화된 게임은 목록에 표시되지 않습니다.') + '</p>' +
+      `<p class="sub">게임은 ${auto ? '학생 목록을' : '학생 상세 화면을'} ${say2('열어 두셔야 해요. 화면은 이 브라우저 안에서만 읽고 어디로도 보내지 않아요.', '열어 둔 상태여야 합니다. 화면은 이 브라우저 안에서만 판독하며 어디로도 전송하지 않습니다.')}</p><p id="msg" class="warn" role="status"></p>`;
     acts([['게임 창 선택', startShare, true], ['방법 다시 고르기', () => show('mode')]]);
+  } else if (s === 'halt') {   // v0.12 자동 스캔이 중간에 멈춤. 공유는 살아 있으므로 이어서 할 수 있음
+    w.innerHTML = '<h2>' + say2('스캔이 멈췄어요', '스캔이 중단되었습니다') + '</h2><p>' + say2('아직 플래너에는 반영하지 않았어요. 「자동 넘기기 시작」을 누르시면 보던 학생부터 이어서 읽을게요!', '아직 플래너에 반영하지 않았습니다. 「자동 넘기기 시작」을 누르시면 보던 학생부터 이어서 판독합니다.') + '</p><p id="msg" role="status"></p><p id="prog" role="status"></p><ul id="got"></ul>';
+    acts([['자동 넘기기 시작', launch, true], ['지금까지 읽은 것으로 끝내기', () => finish()]]);
+    for (const e of S.result().students) chip(e);
+    progress();
+  } else if (auto && READING.includes(s) && seq > autoFrom + 1) {   // v0.8 자동 스캔이 실제로 시작됨(took이 넘김). 멈추면 'halt' 화면으로(보조 프로그램의 띠가 말하는 「자동 넘기기 시작」 버튼은 거기에 있음)
+    w.innerHTML = '<h2>' + say2('스캔하고 있어요', '스캔을 진행 중입니다') + '</h2><p class="sub">' + say2('한 바퀴를 다 돌면 플래너 창으로 돌아갈게요.', '한 바퀴를 모두 확인하면 플래너 창으로 돌아갑니다.') + '</p><p id="msg" role="status"></p><p id="prog" role="status"></p><ul id="got"></ul>';
+    acts([['지금까지 읽은 것으로 끝내기', () => finish()]]);
+    for (const e of S.result().students) chip(e);
+    progress();
   } else if (auto && READING.includes(s)) {
-    w.innerHTML = '<h2>2. 자동 넘기기</h2>' + (saved
-      ? `<p>① 게임에서 <b>학생 목록</b>을 엽니다.<br>② 받은 <b>scan_helper.exe</b>를 실행합니다(${saved}). 2초 뒤 필터와 검색을 풀고 첫 학생부터 넘깁니다.</p>` +
-        '<p class="sub">Windows가 "PC 보호"를 띄우면 「추가 정보」 → 「실행」, 권한을 물으면 「예」를 눌러 주세요. 바탕화면을 여느라 내려간 창은 다시 올라옵니다.</p>'
-      : '<p>게임에서 <b>학생 목록</b>을 열어 두세요. 확인 창에 나오는 이름은 <b>BlueArchive 스캔 보조 프로그램</b>이고, 열리면 2초 뒤 필터와 검색을 풀고 첫 학생부터 넘깁니다.</p>' +
-        '<p class="sub">확인 창이 뜨지 않으면 「자동 넘기기 시작」을 눌러 주세요. 게임이 관리자 권한이면 Windows 확인창에서 「예」를 눌러 주세요.</p>') +
-      HELPER_INFO + '<p class="sub">게임 창이 작으면 스캔하는 동안만 키웠다가 되돌려 놓습니다. 넘기는 동안 게임 창과 마우스를 그대로 두세요. F10을 누르면 멈춥니다. 한 바퀴를 돌면 자동으로 끝납니다.</p><p id="msg" role="status"></p><p id="prog" role="status"></p><ul id="got"></ul>';
+    w.innerHTML = '<h2>3. 자동 스캔</h2>' + (saved
+      ? `<p>① 게임에서 <b>학생 목록</b>을 ${say2('열어 주세요', '열어 주십시오')}.<br>② 받은 <b>scan_helper.exe</b>를 ${say2('실행해 주세요', '실행해 주십시오')}${saved === '저장한 곳' ? '' : `(${saved})`}. ${say2('2초 뒤에 필터와 검색을 풀고 첫 학생부터 넘길게요!', '2초 뒤 필터와 검색을 해제하고 첫 학생부터 넘깁니다.')}</p>` +
+        '<p class="sub">' + say2('Windows가 "PC 보호"를 띄우면 「추가 정보」 → 「실행」, 권한을 물으면 「예」를 눌러 주세요. 바탕화면을 여느라 내려간 창은 다시 올려 드릴게요.', 'Windows가 "PC 보호"를 표시하면 「추가 정보」 → 「실행」, 권한을 물으면 「예」를 눌러 주십시오. 바탕화면을 여느라 내려간 창은 다시 올라옵니다.') + '</p>'
+      : '<p>' + say2('게임에서 <b>학생 목록</b>을 열어 두세요! 확인 창에는 <b>BlueArchive 스캔 보조 프로그램</b>이라고 나와요. 열리면 2초 뒤에 필터와 검색을 풀고 첫 학생부터 넘길게요.', '게임에서 <b>학생 목록</b>을 열어 두십시오. 확인 창에 표시되는 이름은 <b>BlueArchive 스캔 보조 프로그램</b>입니다. 실행되면 2초 뒤 필터와 검색을 해제하고 첫 학생부터 넘깁니다.') + '</p>' +
+        '<p class="sub">' + say2('확인 창이 안 뜨면 「자동 넘기기 시작」을 눌러 주세요. 게임이 관리자 권한이면 Windows 확인창에서 「예」를 눌러 주세요.', '확인 창이 나타나지 않으면 「자동 넘기기 시작」을 눌러 주십시오. 게임이 관리자 권한이면 Windows 확인창에서 「예」를 눌러 주십시오.') + '</p>') +
+      HELPER_INFO + '<p class="sub">' + say2('게임 창이 작으면 스캔하는 동안만 키웠다가 되돌려 놓을게요. 넘기는 동안 게임 창과 마우스는 그대로 두세요. F10을 누르시면 멈추고, 한 바퀴를 다 돌면 저절로 끝나요.', '게임 창이 작으면 스캔하는 동안만 키운 뒤 원래대로 되돌립니다. 넘기는 동안 게임 창과 마우스를 그대로 두십시오. F10을 누르면 중단하며, 한 바퀴를 모두 확인하면 자동으로 종료합니다.') + '</p><p id="msg" role="status"></p><p id="prog" role="status"></p><ul id="got"></ul>';
     acts([['자동 넘기기 시작', launch, true], ['다시 받기', saveHelper], ['스캔 끝내기', () => finish()], ['다른 창 선택', () => { stopShare(); startShare(); }]]);
     for (const e of S.result().students) chip(e);
     progress();
   } else if (READING.includes(s)) {
-    w.innerHTML = '<h2>2. 학생 넘기기</h2><p>게임의 학생 상세 화면에서 <b>오른쪽 화살표</b>로 한 명씩 넘겨 주세요. 한 명에 0.5초쯤이면 됩니다. 게임 창의 가로 폭은 1000 이상이어야 합니다.</p>' +
-      '<p class="sub">다른 창이 게임의 왼쪽 아래(이름·별)를 가리지 않게 해 주세요. 몇 명만 읽고 끝내도 되고, 게임에서 필터나 검색을 걸어 두면 걸러진 학생만 넘어갑니다.</p><p id="prog" role="status"></p><ul id="got"></ul>';
+    w.innerHTML = '<h2>3. 수동 스캔</h2><p>' + say2('게임의 학생 상세 화면에서 <b>오른쪽 화살표</b>로 한 명씩 넘겨 주세요! 한 명에 0.5초 정도만 보여 주시면 돼요. 게임 창의 가로 폭은 1000 이상으로 맞춰 주세요!', '게임의 학생 상세 화면에서 <b>오른쪽 화살표</b>로 한 명씩 넘겨 주십시오. 한 명당 약 0.5초간 표시해 주십시오. 게임 창의 가로 폭은 1000 이상이어야 합니다.') + '</p>' +
+      '<p class="sub">' + say2('다른 창이 게임의 왼쪽 아래(이름·별)를 가리지 않게 해 주세요. 몇 명만 읽고 끝내셔도 괜찮아요. 게임에서 필터나 검색을 걸어 두시면 걸러진 학생만 읽을게요.', '다른 창이 게임의 왼쪽 아래(이름·별)를 가리지 않게 해 주십시오. 일부 학생만 읽고 끝내셔도 됩니다. 게임에서 필터나 검색을 설정하시면 해당 학생만 판독합니다.') + '</p><p id="prog" role="status"></p><ul id="got"></ul>';
     acts([['스캔 끝내기', () => finish(), true], ...(pipOk ? [['안내 창 열기', pipOpen]] : []), ['다른 창 선택', () => { stopShare(); startShare(); }]]);
     for (const e of S.result().students) chip(e);
     progress();
-  } else if (s === 'none') { w.innerHTML = ''; acts([['다시 스캔', again, true]]); }
+  } else if (s === 'none') { w.innerHTML = '<h2>' + say2('읽은 학생이 없어요', '읽은 학생이 없습니다') + '</h2><p>' + say2('공유하신 창이 BlueArchive가 맞는지도 확인해 주세요!', '공유한 창이 BlueArchive가 맞는지도 확인해 주십시오.') + '</p>'; acts([['다시 스캔', again, true]]); }
   else if (s === 'review') {
-    const r = S.result(); w.innerHTML = `<h2>3. 확인</h2><p>${r.students.length}명을 읽었습니다.</p>`;
+    const r = S.result(); w.innerHTML = `<h2>4. 확인</h2><p>${r.students.length}명을 ${say2('읽었어요!', '판독했습니다.')}</p>`;
     const line = (t, cls) => { const p = document.createElement('p'); if (cls) p.className = cls; p.textContent = t; w.append(p); };
     if (r.passed.length) line(`너무 빨리 지나간 학생 ${r.passed.length}명: ${r.passed.join(', ')}`, 'warn');
     if (r.clash.length) line(`같은 이름이 다른 값으로 두 번 읽힌 학생 ${r.clash.length}명(반영하지 않음): ${r.clash.map(c => c.name).join(', ')}`, 'warn');
     if (r.unread.length) {
-      line(`이름을 확실하게 못 읽은 학생 ${r.unread.length}명(반영하지 않음). 플래너에 아직 없는 새 학생일 수 있습니다.`, 'warn');
+      line(`이름을 확실하게 못 읽은 학생 ${r.unread.length}명(반영하지 않음). 플래너에 아직 없는 새 학생일 수 ${say2('있어요', '있습니다')}.`, 'warn');
       for (const u of r.unread.slice(0, 12)) { const i = new Image(); i.src = u.pic; i.alt = u.guess; i.style.cssText = 'display:block;width:280px;margin:4px 0;border-radius:4px'; w.append(i); }
     }
-    acts([...(track ? [['이어서 읽기', () => { auto = false; show('read'); pipOpen(); }, true]] : [['다시 스캔', again, true]]), ...(r.students.length ? [['이대로 플래너로', send]] : [])]);
-  } else if (s === 'send') w.innerHTML = '<h2>플래너로 보내는 중…</h2>';
-  else if (s === 'done') { w.innerHTML = '<h2>플래너로 보냈습니다</h2><p>플래너에서 결과를 확인해 주세요.</p>'; setTimeout(() => window.close(), 1500); }
-  else if (s === 'fail') { w.innerHTML = '<p>선물 플래너 탭이 열려 있는지 확인해 주세요.</p>'; acts([['다시 보내기', send, true]]); }
-  else if (s === 'noplan') w.innerHTML = '<h2>플래너에서 열어 주세요</h2>';
+    acts([...(track ? [['이어서 스캔', () => { auto = false; show('read'); pipOpen(); }, true]] : [['다시 스캔', again, true]]), ...(r.students.length ? [['읽은 것만 반영', send]] : [])]);
+  } else if (s === 'send') w.innerHTML = '<h2>' + say2('플래너에 반영하고 있어요…', '플래너에 반영하는 중…') + '</h2>';
+  else if (s === 'done') { w.innerHTML = '<h2>' + say2('플래너에 반영했어요!', '플래너에 반영했습니다') + '</h2><p>' + say2('플래너에서 결과를 확인해 주세요!', '플래너에서 결과를 확인해 주십시오.') + '</p>'; setTimeout(() => window.close(), 1500); }
+  else if (s === 'fail') { w.innerHTML = '<h2>' + say2('플래너에 못 보냈어요', '플래너에 보내지 못했습니다') + '</h2><p>' + say2('선물 플래너 탭이 열려 있는지 확인해 주세요!', '선물 플래너 탭이 열려 있는지 확인해 주십시오.') + '</p>'; acts([['다시 보내기', send, true]]); }
+  else if (s === 'noplan') w.innerHTML = '<h2>' + say2('플래너에서 열어 주세요!', '플래너에서 열어 주십시오') + '</h2>';
   else if (s === 'nofont') { w.innerHTML = ''; acts([['다시 시도', start, true]]); }
   pipDraw();
 }
-const READING = ['look', 'nolist', 'small', 'read', 'lap', 'lapmiss'];
+const READING = ['look', 'nolist', 'small', 'read', 'lap', 'lapmiss', 'halt'];   // halt도 순번을 제목에 남겨야 보조 프로그램이 이어서 할 수 있음
+const HALT_MS = 6000;   // v0.12 이만큼 새 학생이 없으면 멈춘 것으로 봄(보조 프로그램은 2초마다 다시 누름). 다시 읽히면 took이 진행 화면으로 되돌림
+const running = () => auto && !!track && READING.includes(step) && step !== 'halt' && seq > autoFrom + 1 && !over();   // 자동 스캔이 실제로 도는 중
+// 보조 프로그램은 F10으로 멈추면 이 창을 앞으로 가져옴. 사용자가 이 창을 눌러도 게임을 벗어난 것이라 멈춤 → 둘 다 중단
+addEventListener('focus', () => setTimeout(() => { if (running() && document.hasFocus()) show('halt'); }, 500));
 // 12-27: 창 제목에 읽은 순번을 표시 → 보조 프로그램(scan_helper.ahk Student_Run)이 이 번호가 오르면 다음 학생으로 넘기고, "끝"이면 멈춤
 const TITLE = document.title + (PLANA ? ' · Plana' : ''); let seq = 0;   // "스캐너 · Plana"로 보조 프로그램이 띠 색을 고름
-const titleNow = () => { document.title = READING.includes(step) ? `${TITLE} [${seq}${step === 'lap' || over() ? ' 끝' : ''}]` : TITLE + (step === 'review' ? ' · 확인 필요' : ''); };
+// 게임 위 안내 띠의 문구를 exe 다운로드 없이 웹에서 바꾸기(12-27 사용자 목표: exe를 다시 받을 일 최소화. exe v0.35 이상).
+//   여기 적은 것만 바뀌고, 없으면 exe의 기본 문구. 이름표: [아로나, 프라나, 작은 글씨, 표정] — 비운 칸은 기본값, 작은 글씨 '-' = 지움, {n} = 숫자(몇 명·몇 번째)
+//   이름표 목록은 scan_helper.ahk의 Band(..., "이름표"). now = 읽는 동안 우선해서 띄움(순서·시점을 웹이 정할 때). 창 제목 끝에 ¦이름표=대사~작은 글씨~표정¦ 로 실림(형식을 바꾸면 exe도 바꿔야 함)
+const BAND_TEXT = {
+};
+const bandTail = () => {
+  const clean = s => String(s || '').replace(/[¦~=\[\]]/g, ' ').trim(), k = Object.keys(BAND_TEXT);
+  return k.length ? ' ¦' + k.map(n => { const [a, p, sub, face] = BAND_TEXT[n]; return `${n}=${clean(say2(a, p))}~${clean(sub)}~${clean(face)}`; }).join('¦') + '¦' : '';
+};
+const titleNow = () => { document.title = READING.includes(step) ? `${TITLE} [${seq}${step === 'lap' || over() ? ' 끝' : ''}]` : TITLE + (step === 'review' ? ' · 확인 필요' : ''); document.title += bandTail(); };
 function mode(s) { if (step === s) return; step = s; guideSay(sayOf(s)); titleNow(); pipDraw(); }   // 읽는 동안의 상태만 바꿈(화면은 그대로)
-function chip(e) { const g = $('got'); if (!g) return; const li = document.createElement('li'); li.textContent = `${e.name} ♥${e.rank} ★${e.star}`; g.prepend(li); }
+const mark = e => `${e.name} 💗${e.rank} ⭐${e.star}`;   // v0.9 읽은 학생 한 줄(목록·안내 창 공용). ♥★ → 색 있는 이모지(사용자 요청)
+function chip(e) { const g = $('got'); if (!g) return; const li = document.createElement('li'); li.textContent = mark(e); g.prepend(li); }
 const progText = () => `${S.count}명 읽음` + (S.unread ? ` · 못 읽음 ${S.unread}명` : '') + (S.passed.length ? ` · 놓침 ${S.passed.length}명` : '');
-function progress() { const p = $('prog'); if (p) p.textContent = S.count || S.unread ? progText() : '아직 읽은 학생이 없습니다.'; }
+function progress() { const p = $('prog'); if (p) p.textContent = S.count || S.unread ? progText() : say2('아직 읽은 학생이 없어요.', '아직 읽은 학생이 없습니다.'); }
 
 // ── 화면 공유 ──
 let stream = null, track = null, imgCap = null, stopTick = null, busySince = 0;
@@ -260,14 +292,14 @@ async function grab(into) {
 }
 async function startShare() {
   const msg = t => { const p = $('msg'); if (p) p.textContent = t; };
-  if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia) { msg('이 브라우저에서는 화면 공유를 쓸 수 없습니다. PC의 Chrome·Edge에서 열어 주세요.'); return; }
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia) { msg(say2('이 브라우저에서는 화면 공유를 쓸 수 없어요. PC의 Chrome·Edge에서 열어 주세요!', '이 브라우저에서는 화면 공유를 사용할 수 없습니다. PC의 Chrome·Edge에서 열어 주십시오.')); return; }
   const was = READING.includes(step); pipOpen();          // 안내 창은 누른 순간에만 열 수 있음
   let focusOpt = {}; try { const controller = new CaptureController(); controller.setFocusBehavior('no-focus-change'); focusOpt = { controller }; } catch (e) {}
   guideSay('picker');
   let st;
   try {
     st = await navigator.mediaDevices.getDisplayMedia({ ...focusOpt, video: { displaySurface: 'window', frameRate: 20, cursor: 'never' }, audio: false, monitorTypeSurfaces: 'exclude', selfBrowserSurface: 'exclude', surfaceSwitching: 'exclude' });
-  } catch (e) { show(was && S.count ? 'review' : 'share'); msg('창 선택이 취소되었습니다.'); return; }
+  } catch (e) { show(was && S.count ? 'review' : 'share'); msg(say2('창 선택이 취소됐어요.', '창 선택이 취소되었습니다.')); return; }
   await attach(st);
 }
 async function attach(st) {   // 시험에서는 영상 스트림을 바로 넣음
@@ -290,6 +322,7 @@ function startTick() {
   let busy = false, w = null, iv = 0; const cv = [document.createElement('canvas'), document.createElement('canvas')]; let n = 0;
   const tick = async () => {
     if (!READING.includes(step)) return;
+    if (running() && Date.now() - seqAt >= HALT_MS) show('halt');
     if (step === 'look' && Date.now() - lookAt >= LOOK_MS) mode('nolist');
     const i = S.idle(performance.now()); if (i) took(i);          // 화면이 멈추면 새 프레임이 안 와서 grab이 기다림 → 그동안에도 확정
     if (busy || !track || track.readyState !== 'live') return;
@@ -306,18 +339,18 @@ function startTick() {
   stopTick = stop;
 }
 function look(c) {
-  const r = BADetail.read(c, names, layout, S.doneKey); if (r.ok && r.layout) layout = r.layout;
+  const r = BADetail.read(c, names, layout, S.doneKey, types); if (r.ok && r.layout) layout = r.layout;
   if (r.skip) { if (['look', 'nolist', 'small'].includes(step)) mode('read'); pipDraw(); return; }
   const q = S.add(r, performance.now());
-  if (q.state === 'none') { if (q.why === 'small') mode('small'); else if (step !== 'look') mode('nolist'); return; }
+  if (q.state === 'none') { if (step === 'halt') return; if (q.why === 'small') mode('small'); else if (step !== 'look') mode('nolist'); return; }
   if (['look', 'nolist', 'small'].includes(step)) mode('read');
   if (q.state !== 'wait' && q.state !== 'same') took(q); else pipDraw();
 }
 function took(q) {   // 한 명 확정
   last = q;
-  seq++;
-  if (q.state === 'new') { chip({ name: q.r.name, rank: q.r.rank, star: q.r.star }); tell({ type: 'ba-student-scan-shot' }); }
-  if (auto && seq === autoFrom + 2) { guideSay(sayOf('read')); try { localStorage.setItem(HELPER_READY, '1'); } catch (e) {} }
+  seq++; seqAt = Date.now(); if (step === 'halt') show('read');
+  if (q.state === 'new') { chip({ name: q.r.name, rank: q.r.rank, star: q.r.star }); if (!auto) tell({ type: 'ba-student-scan-shot' }); }   // v0.7: 자동은 캡처 소리 없음
+  if (auto && seq === autoFrom + 2) { show('read'); try { localStorage.setItem(HELPER_READY, '1'); } catch (e) {} }
   if (S.lap) mode(S.passed.length ? 'lapmiss' : 'lap');
   titleNow();
   progress(); pipDraw();
@@ -358,7 +391,7 @@ function pipSay() {   // [표정, 할 일]
 function pipDraw() {
   if (!pip) return;
   if (!['share', ...READING].includes(step)) { const p = pip; pip = null; setTimeout(() => p.close()); return; }
-  const [face, text] = pipSay(), l = last && last.r.sure && READING.includes(step) ? `${last.r.name} ♥${last.r.rank} ★${last.r.star}` : '', n = S ? progText() : '';
+  const [face, text] = pipSay(), l = last && last.r.sure && READING.includes(step) ? mark(last.r) : '', n = S ? progText() : '';
   const key = [face, text, l, n, step].join('|'); if (key === pipKey) return; pipKey = key;
   const p = id => pip.document.getElementById(id), abs = u => new URL(u, location.href).href;
   p('l').textContent = l; p('l').hidden = !l; p('m').textContent = text; p('s').textContent = READING.includes(step) ? n : ''; p('e').disabled = !READING.includes(step) || !(S.count || S.unread);
@@ -391,7 +424,7 @@ function send() {
 let gotNames = null; const namesReady = new Promise(r => { gotNames = r; });
 addEventListener('message', e => {
   if (!window.opener || e.source !== window.opener || location.protocol !== 'file:' && e.origin !== location.origin || !e.data) return;
-  if (e.data.type === 'ba-student-names' && Array.isArray(e.data.names) && e.data.names.length) { names = e.data.names.filter(n => typeof n === 'string'); gotNames(true); }
+  if (e.data.type === 'ba-student-names' && Array.isArray(e.data.names) && e.data.names.length) { names = e.data.names.filter(n => typeof n === 'string'); types = Array.isArray(e.data.types) ? new Map(e.data.types.filter(Array.isArray)) : null; gotNames(true); }
   if (e.data.type === 'ba-student-scan-ok' && ack) ack();
 });
 async function start() {

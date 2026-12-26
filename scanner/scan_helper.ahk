@@ -21,6 +21,9 @@
 ;       ② 16:9 끌기 위치를 아이템 위(가로 2/3)에서 목록 오른쪽 여백(가로 0.963)으로 → 끌기가 클릭으로 처리돼도 눌릴 아이템이 없음. 여백에서 안 움직이면 예전 위치로 한 번 더
 ; v0.10: v0.9 시험(16:9) — 끌기 2번 만에 끝남. 오른쪽 여백(0.963)은 스크롤 막대의 눌림 영역이라 목록이 아니라 막대가 끌림
 ;       (막대 중심이 커서를 놓은 높이로 약 4.5행 점프 → 두 번째 끌기는 같은 높이라 안 움직임 → 끝으로 판단). → 막대가 없는 왼쪽 여백(0.533)으로
+; v0.35: 띠 문구를 웹에서 바꿀 수 있게(사용자 목표: exe를 다시 받을 일 최소화). 문구마다 이름표를 붙이고, 스캐너 창 제목에 그 이름표의 글이 실려 오면 바꿔 띄움(WebRead). 안 오면 지금 문구 그대로
+; v0.34: 띠의 "N명 넘김" → "N명 확인"(사용자 요청). 스캐너가 읽은 뒤에만 오르는 숫자라 뜻도 맞음. 동작은 그대로
+; v0.33: 학생 스캔 때 띠의 "N명 넘김"을 5명마다 → 1명마다(사용자 요청). 띠를 그리는 동안 다음 학생으로 넘기기가 늦어지지 않게, 키를 누른 뒤 게임이 넘어가는 사이에 그림
 ; v0.32: 학생 스캔은 게임 화면 폭이 1200보다 작으면 시작할 때 1280으로 키우고, 끝나거나 멈추거나 종료되면 원래 크기·위치로 되돌림(사용자 요청). 폭 818에서 28명만 읽고 31명을 못 읽었음
 ;       크기는 게임이 있는 모니터의 작업 영역 안에서 비율을 지켜 정함(WinFit). 제목 표시줄은 그대로 둠. 1000도 안 되면 틀린 랭크를 읽을 수 있어 시작하지 않음. 선물 스캔은 그대로
 ; v0.31: ① 학생 목록에 돋보기 검색이 걸려 있으면(돋보기 버튼이 파란색) 검색 칸의 X를 눌러 해제(사용자 요청). 검색 중에는 카드가 조금 내려가므로 첫 학생을 누르는 자리를 두 경우 모두 카드 안에 드는 곳으로
@@ -59,7 +62,7 @@
 ; v0.11: 캡처 대기 3.5초 고정 → "리스트가 마지막으로 바뀐 뒤 1.5초"(WaitCapture). 웹 v0.7이 0.2초마다 확인해 멈춘 뒤 최대 0.8초에 캡처(실측)하므로 줄임.
 ;       게임을 켠 뒤 첫 스캔처럼 칸이 늦게 그려지면 그때부터 다시 1.5초를 기다림
 ;@Ahk2Exe-SetDescription BlueArchive 스캔 보조 프로그램
-;@Ahk2Exe-SetVersion 0.32.0.0
+;@Ahk2Exe-SetVersion 0.35.0.0
 ;@Ahk2Exe-AddResource *10 images\band\arona_start.png, ARONA_START
 ;@Ahk2Exe-AddResource *10 images\band\arona_process1.png, ARONA_PROCESS1
 ;@Ahk2Exe-AddResource *10 images\band\arona_process2.png, ARONA_PROCESS2
@@ -142,6 +145,9 @@ Global BandHwnd := 0      ; v0.18: 안내 띠 창
 Global BandTone := "arona" ; v0.19: 띠 색 테마(arona · plana)
 Global BandCps  := 45     ; v0.23: 대사가 1초에 나오는 글자 수(웹 SAY_CPS와 같음)
 Global BandCur  := {line: "", sub: "", face: "", n: 0, t0: 0, x: 0, y: 0, w: 0}   ; v0.23: 지금 띠의 내용. n = 나온 글자 수, t0 = 출력을 시작한 시각
+Global BandArg  := ""     ; v0.35: 마지막 Band()가 받은 기본 문구(웹이 now를 바꾸면 다시 그릴 때 씀)
+Global BandNow  := ""     ; v0.35: 띠에 마지막으로 반영한 now
+Global WebRaw   := "", WebMsgs := {}   ; v0.35: 웹이 보낸 문구(제목 그대로 / 이름표별)
 Global BandGen  := 0      ; v0.23: 띠를 새로 부를 때마다 1씩 늘어남(F10이 끼어들면 앞의 그리기를 그만둠)
 Global BandMs   := 260    ; v0.19: 띠가 미끄러져 나타나는 시간(ms)
 Global SameMax  := 3      ; 점 96개 중 이 이하만 바뀌면 "같은 화면"
@@ -186,7 +192,7 @@ Global StopTick := 0       ; v0.20: F10으로 멈춘 시각. 여러 번 눌러 �
 SetTimer, IdleCheck, 1000   ; v0.16
 ArrangeWins()
 Loop, 2 {
-    Band(StudentMode ? Say("이제 시작할게요! 게임 창은 그대로 두세요.", "곧 시작합니다. 게임 창을 그대로 두어 주십시오.") : Say("이제 시작할게요! 마우스는 그대로 두세요.", "곧 시작합니다. 마우스를 움직이지 말아 주십시오."), 3 - A_Index "초 뒤 시작 · F10 취소 · Ctrl+F10 종료", 0, "start")
+    Band(StudentMode ? Say("이제 시작할게요! 게임 창은 그대로 두세요.", "곧 시작합니다. 게임 창을 그대로 두어 주십시오.") : Say("이제 시작할게요! 마우스는 그대로 두세요.", "곧 시작합니다. 마우스를 움직이지 말아 주십시오."), 3 - A_Index "초 뒤 시작 · F10 취소 · Ctrl+F10 종료", 0, "start", "start", 3 - A_Index)
     end := A_TickCount + 1000
     While (Running && A_TickCount < end)   ; v0.20: 취소가 바로 되게
         Sleep, 30
@@ -199,7 +205,7 @@ If (Running) {
         StopTick := A_TickCount
     Running := false
 } Else
-    Band(Say("취소했어요! 다시 하시려면 F10을 눌러 주세요.", "취소했습니다. 다시 하시려면 F10을 눌러 주십시오."), "F10 시작 · Ctrl+F10 종료", 3000), StopTick := A_TickCount
+    Band(Say("취소했어요! 다시 하시려면 F10을 눌러 주세요.", "취소했습니다. 다시 하시려면 F10을 눌러 주십시오."), "F10 시작 · Ctrl+F10 종료", 3000, "", "cancel"), StopTick := A_TickCount
 Busy := false
 Return
 
@@ -213,7 +219,7 @@ $F10::
     If (Busy) {
         If (Running) {
             Running := false      ; 진행 중인 루프가 멈춤
-            Band(Say("잠시만요, 멈추고 있어요!", "중단하는 중입니다. 잠시 기다려 주십시오."), "중지하는 중", 0, "process1")
+            Band(Say("잠시만요, 멈추고 있어요!", "중단하는 중입니다. 잠시 기다려 주십시오."), "중지하는 중", 0, "process1", "stopping")
         }
         Return
     }
@@ -250,7 +256,7 @@ Return
 
 Scan_Run() {
     If !WinExist(GameSel) {
-        Band(Say("어라? 게임 창이 안 보여요. 게임을 켜 주세요!", "게임 창이 확인되지 않습니다. 게임을 켜 주십시오."), "게임을 켠 뒤 F10", 3000)
+        Band(Say("어라? 게임 창이 안 보여요. 게임을 켜 주세요!", "게임 창이 확인되지 않습니다. 게임을 켜 주십시오."), "게임을 켠 뒤 F10", 3000, "", "nogame")
         Return
     }
     If NeedAdmin()        ; v0.9: 실행한 뒤에 게임을 관리자 권한으로 켠 경우
@@ -258,7 +264,7 @@ Scan_Run() {
     WinActivate, %GameSel%
     WinWaitActive, %GameSel%, , 2
     If ErrorLevel {
-        Band(Say("게임 창을 못 띄웠어요. 게임 화면을 한 번 눌러 주세요!", "게임 창을 띄우지 못했습니다. 게임 화면을 눌러 주십시오."), "게임 화면을 누른 뒤 F10", 3000)
+        Band(Say("게임 창을 못 띄웠어요. 게임 화면을 한 번 눌러 주세요!", "게임 창을 띄우지 못했습니다. 게임 화면을 눌러 주십시오."), "게임 화면을 누른 뒤 F10", 3000, "", "noshow")
         Return
     }
     If (StudentMode)      ; v0.27
@@ -268,7 +274,7 @@ Scan_Run() {
     DoneOld := FindDone()
     If WinExist("스캔 확인 필요 · BlueArchive") {   ; v0.26: 스캐너가 이미 중단·확인 화면이면 새로 읽어도 받지 않음
         ToScanner()
-        Band(Say("스캐너 창에서 「다시 스캔」을 눌러 주세요!", "스캐너 창에서 「다시 스캔」을 눌러 주십시오."), "보조 프로그램을 종료합니다", 0, "process1")
+        Band(Say("스캐너 창에서 「다시 스캔」을 눌러 주세요!", "스캐너 창에서 「다시 스캔」을 눌러 주십시오."), "보조 프로그램을 종료합니다", 0, "process1", "rescan")
         Sleep, 3000
         ExitApp
     }
@@ -282,7 +288,7 @@ Scan_Run() {
     If (!Running)            ; v0.20: 필터 버튼을 누르기 전에 중지 확인
         Return Stopped()
     If (!onList) {
-        Band(Say("어라? 아이템 화면이 안 보여요. 아이템 인벤토리를 열어 주세요!", "아이템 화면이 확인되지 않습니다. 아이템 인벤토리를 열어 주십시오."), "아이템 인벤토리를 연 뒤 F10", 6000)
+        Band(Say("어라? 아이템 화면이 안 보여요. 아이템 인벤토리를 열어 주세요!", "아이템 화면이 확인되지 않습니다. 아이템 인벤토리를 열어 주십시오."), "아이템 인벤토리를 연 뒤 F10", 6000, "", "noitem")
         Return
     }
 
@@ -300,7 +306,7 @@ Scan_Run() {
     ; 1) 맨 위로: 휠을 한꺼번에 굴리고, 멈출 때까지 기다렸다가 비교. 안 바뀌면 맨 위
     ;    v0.2: 휠 사이에 0.6초씩 쉬면 웹이 그 화면을 "멈춤"으로 보고 캡처함 → 멈춤 확인만 짧게(0.25초 남짓)
     ;          맨 위에서 휠을 올리면 탄성 스크롤로 살짝 튕김 → 고정 대기 후 비교하면 "바뀜"으로 보여 계속 올렸음
-    Band(Say("목록을 맨 위로 올리고 있어요!", "목록을 맨 위로 이동하는 중입니다."), BandHold())
+    Band(Say("목록을 맨 위로 올리고 있어요!", "목록을 맨 위로 이동하는 중입니다."), BandHold(), 0, "", "top")
     Loop, 30 {
         before := PanelSig(hwnd)
         Wheel(hwnd, "WheelUp", TopNotch, 10)
@@ -313,7 +319,7 @@ Scan_Run() {
 
     ; 2) 첫 화면 캡처 대기
     MoveOut(hwnd)
-    Band(BandScan(), "1번째 화면 · F10 중지")
+    Band(BandScan(), "1번째 화면 · F10 중지", 0, "", "scan", 1)
     If !WaitCapture(hwnd)
         Return Stopped()
 
@@ -345,7 +351,7 @@ Scan_Run() {
         If (d <= SameMax && A_Index = 1 && useDrag) {
             ; 끌기가 먹지 않은 경우 → 휠로 바꿔 다시(16:9에서 묶음이 나뉠 수 있음)
             useDrag := false
-            Band(BandScan(), "휠로 바꿔 진행 · F10 중지")
+            Band(BandScan(), "휠로 바꿔 진행 · F10 중지", 0, "", "scan_wheel")
             WheelBy(hwnd, -120 * Notch)
             MoveOut(hwnd)
             If !WaitStable(hwnd, after)
@@ -357,11 +363,11 @@ Scan_Run() {
             ;       마지막 화면은 직전 단계 대기 중에 이미 캡처됐으므로 바로 꺼도 됨. 툴팁을 읽을 시간만 둠
             Finish()
         }
-        Band(BandScan(), A_Index + 1 "번째 화면 · F10 중지")   ; 대사가 같으면 작은 글씨만 바뀜
+        Band(BandScan(), A_Index + 1 "번째 화면 · F10 중지", 0, "", "scan", A_Index + 1)   ; 대사가 같으면 작은 글씨만 바뀜
         If !WaitCapture(hwnd)
             Return Stopped()
     }
-    Band(Say("목록이 너무 길어서 여기까지만 읽었어요.", "목록이 너무 길어 중단했습니다."), "최대 " MaxSteps "번까지만 내립니다", 4000)
+    Band(Say("목록이 너무 길어서 여기까지만 읽었어요.", "목록이 너무 길어 중단했습니다."), "최대 " MaxSteps "번까지만 내립니다", 4000, "", "toolong", MaxSteps)
 }
 
 ; v0.16: 스캐너 창(최소화 포함). 제목은 스캐너 index.html의 <title>과 wizShow가 정함 — 바꾸면 함께 고칠 것
@@ -571,11 +577,11 @@ WaitOkBtn(hwnd, ry, want, ms) {
 ApplyFilter(hwnd) {
     ratio := GameRatio(hwnd)
     If (ratio = "") {
-        Band(Say("이 화면 비율에서는 필터를 못 맞춰요. 그대로 읽을게요!", "이 화면 비율은 필터를 설정할 수 없습니다. 그대로 진행합니다."), "4:3·16:9 화면에서만 자동 설정", 0, "process1")
+        Band(Say("이 화면 비율에서는 필터를 못 맞춰요. 그대로 읽을게요!", "이 화면 비율은 필터를 설정할 수 없습니다. 그대로 진행합니다."), "4:3·16:9 화면에서만 자동 설정", 0, "process1", "ratio")
         Return Wait(1500, hwnd)
     }
     Y := (ratio = "4:3") ? F_Y43 : F_Y169
-    Band(Say("필터를 「소모품 + 선물」로 맞추고 있어요!", "필터를 「소모품 + 선물」로 설정하는 중입니다."), "마우스 잠금 중 · F10 중지")
+    Band(Say("필터를 「소모품 + 선물」로 맞추고 있어요!", "필터를 「소모품 + 선물」로 설정하는 중입니다."), "마우스 잠금 중 · F10 중지", 0, "", "filter")
     LockMouse(true)
     ok := FilterSteps(hwnd, Y)
     LockMouse(false)
@@ -600,7 +606,7 @@ FilterSteps(hwnd, Y) {
             Break
     }
     If (!opened) {
-        Band(Say("설정 창이 안 열렸어요. 아이템 화면이 맞는지 봐 주세요!", "설정 창이 열리지 않았습니다. 아이템 화면인지 확인해 주십시오."), "아이템 화면을 확인한 뒤 F10", 6000)
+        Band(Say("설정 창이 안 열렸어요. 아이템 화면이 맞는지 봐 주세요!", "설정 창이 열리지 않았습니다. 아이템 화면인지 확인해 주십시오."), "아이템 화면을 확인한 뒤 F10", 6000, "", "filter_noopen")
         Return false
     }
     If !Wait(300, hwnd)
@@ -623,7 +629,7 @@ FilterSteps(hwnd, Y) {
             Break
     }
     If (!ok) {
-        Band(Say("어라? 필터가 생각과 달라요. 설정 창을 닫아 주세요!", "필터 체크가 예상과 다릅니다. 설정 창을 닫아 주십시오."), "표시 설정 창을 닫은 뒤 F10", 6000)
+        Band(Say("어라? 필터가 생각과 달라요. 설정 창을 닫아 주세요!", "필터 체크가 예상과 다릅니다. 설정 창을 닫아 주십시오."), "표시 설정 창을 닫은 뒤 F10", 6000, "", "filter_bad")
         Return false
     }
     Loop, 2 {
@@ -633,7 +639,7 @@ FilterSteps(hwnd, Y) {
         If !Wait(50, hwnd)
             Return false
     }
-    Band(Say("설정 창이 안 닫혔어요. 직접 닫아 주시겠어요?", "설정 창이 닫히지 않았습니다. 직접 닫아 주십시오."), "표시 설정 창을 닫은 뒤 F10", 6000)
+    Band(Say("설정 창이 안 닫혔어요. 직접 닫아 주시겠어요?", "설정 창이 닫히지 않았습니다. 직접 닫아 주십시오."), "표시 설정 창을 닫은 뒤 F10", 6000, "", "filter_noclose")
     Return false
 }
 
@@ -732,6 +738,7 @@ Wait(ms, hwnd) {
             ExitApp
         If (!Running || !WinActive("ahk_id " hwnd))
             Return false
+        BandLive()               ; v0.35
         Sleep, 50
     }
     Return true
@@ -749,13 +756,13 @@ FindDone() {
 
 ; v0.12: 끝. 결과 창이 아직이면 최대 9초 기다렸다가(웹의 예비 판정 7초) 앞으로 가져오고 종료. 그 사이 사용자가 다른 창으로 갔으면 건드리지 않음
 Finish() {
-    Band(Say("끝까지 다 읽었어요! 결과를 기다리고 있어요.", "목록을 끝까지 읽었습니다. 결과를 기다리는 중입니다."), "잠시만 기다려 주세요")
+    Band(Say("끝까지 다 읽었어요! 결과를 기다리고 있어요.", "목록을 끝까지 읽었습니다. 결과를 기다리는 중입니다."), "잠시만 기다려 주세요", 0, "", "wait")
     end := A_TickCount + 9000
     While (Running && !DoneWin && A_TickCount < end && WinActive(GameSel)) {
         Sleep, 50
         DoneWin := FindDone()
     }
-    Band(Say("스캔 완료! 수고하셨어요, 선생님!", "스캔 완료. 수고하셨습니다, 선생님."), DoneWin ? "결과 창으로 돌아갑니다" : "브라우저에서 결과를 확인해 주세요", 0, "comp")   ; v0.18: 결과 창이 앞으로 나오기 전에 먼저 표시
+    Band(Say("스캔 완료! 수고하셨어요, 선생님!", "스캔 완료. 수고하셨습니다, 선생님."), DoneWin ? "결과 창으로 돌아갑니다" : "브라우저에서 결과를 확인해 주세요", 0, "comp", "done")   ; v0.18: 결과 창이 앞으로 나오기 전에 먼저 표시
     If (DoneWin && WinActive(GameSel))
         WinActivate, ahk_id %DoneWin%
     Sleep, % DoneWin ? 1000 : 2500
@@ -770,11 +777,11 @@ Stopped(inFilter := false) {
     If (!left)
         ToScanner()
     If (left)
-        Band(Say("게임 창을 벗어나서 멈췄어요!", "게임 창을 벗어나 중단했습니다."), "다시 하려면 스캐너 창에서 「다시 스캔」", 0, "process1")
+        Band(Say("게임 창을 벗어나서 멈췄어요!", "게임 창을 벗어나 중단했습니다."), "다시 하려면 스캐너 창에서 「다시 스캔」", 0, "process1", "left")
     Else If (inFilter)
-        Band(Say("멈췄어요! 설정 창이 열려 있으면 닫아 주세요.", "중단했습니다. 설정 창이 열려 있으면 닫아 주십시오."), "다시 하려면 스캐너 창에서 「다시 스캔」", 0, "process1")
+        Band(Say("멈췄어요! 설정 창이 열려 있으면 닫아 주세요.", "중단했습니다. 설정 창이 열려 있으면 닫아 주십시오."), "다시 하려면 스캐너 창에서 「다시 스캔」", 0, "process1", "stop_filter")
     Else
-        Band(Say("멈췄어요! 스캐너 창을 확인해 주세요.", "중단했습니다. 스캐너 창을 확인해 주십시오."), "다시 하려면 스캐너 창에서 「다시 스캔」", 0, "process1")
+        Band(Say("멈췄어요! 스캐너 창을 확인해 주세요.", "중단했습니다. 스캐너 창을 확인해 주십시오."), "다시 하려면 스캐너 창에서 「다시 스캔」", 0, "process1", "stop")
     Sleep, 3500
     ExitApp
 }
@@ -793,13 +800,13 @@ ToScanner() {
 Student_Run() {
     hwnd := WinExist(GameSel), seq := StudentSeq(over)
     If (seq < 0) {
-        Band(Say("스캐너 창에서 「게임 창 선택」을 먼저 눌러 주세요!", "스캐너 창에서 「게임 창 선택」을 먼저 눌러 주십시오."), "게임 창을 공유한 뒤 F10", 6000)
+        Band(Say("스캐너 창에서 「게임 창 선택」을 먼저 눌러 주세요!", "스캐너 창에서 「게임 창 선택」을 먼저 눌러 주십시오."), "게임 창을 공유한 뒤 F10", 6000, "", "stu_noshare")
         Return
     }
     If !Student_Open(hwnd, seq, over)          ; v0.28: 목록에서 첫 학생까지
         Return
-    Band(StudentLine(), "F10 중지")
-    n := 0, miss := 0
+    Band(StudentLine(), "F10 중지", 0, "", "stu_scan")
+    n := 0, miss := 0, drawn := 0
     Loop, 900 {                  ; 안전장치: 두 바퀴 넘게는 돌지 않음
         If (over)
             StudentFinish(n)
@@ -808,16 +815,16 @@ Student_Run() {
         SendEvent, {Right down}
         Sleep, 50
         SendEvent, {Right up}
+        If (drawn != n + 1)      ; v0.33: 다시 누를 때는 숫자가 같으므로 그리지 않음
+            drawn := n + 1, Band(StudentLine(), drawn "명 확인 · F10 중지", 0, "", "stu_scan", drawn)      ; 대사가 같으면 작은 글씨만 바뀜
         If StudentWait(hwnd, seq, over, 2000) {
             n++, miss := 0
-            If (Mod(n, 5) = 0)
-                Band(StudentLine(), n "명 넘김 · F10 중지")      ; 대사가 같으면 작은 글씨만 바뀜
             Continue
         }
         If (++miss >= 4) {       ; 네 번 눌러도 안 읽힘: 상세 화면이 아니거나 다른 창이 떠 있음
             If (!Running || !WinActive("ahk_id " hwnd))
                 Return StudentStop()
-            Band(Say("어라? 다음 학생이 안 읽혀요. 게임 화면을 확인해 주세요!", "다음 학생이 판독되지 않습니다. 게임 화면을 확인해 주십시오."), "학생 상세 화면을 연 뒤 F10", 6000)
+            Band(Say("어라? 다음 학생이 안 읽혀요. 게임 화면을 확인해 주세요!", "다음 학생이 판독되지 않습니다. 게임 화면을 확인해 주십시오."), "학생 상세 화면을 연 뒤 F10", 6000, "", "stu_noread")
             Return
         }
     }
@@ -830,7 +837,7 @@ WinFit(hwnd) {
     WinGet, mm, MinMax, ahk_id %hwnd%
     If (cw >= FitFrom || mm = 1 || cw <= 0 || ch <= 0)
         Return cw >= FitMin
-    Band(Say("게임 창을 읽기 좋은 크기로 맞출게요! 끝나면 되돌려 놓을게요.", "게임 창을 판독에 맞는 크기로 조정합니다. 완료 후 원래대로 되돌립니다."), "F10 중지")
+    Band(Say("게임 창을 읽기 좋은 크기로 맞출게요! 끝나면 되돌려 놓을게요.", "게임 창을 판독에 맞는 크기로 조정합니다. 완료 후 원래대로 되돌립니다."), "F10 중지", 0, "", "stu_size")
     WinGetPos, ox, oy, ow, oh, ahk_id %hwnd%
     ; 게임이 있는 모니터의 작업 영역(작업 표시줄 제외)
     VarSetCapacity(mi, 40, 0), NumPut(40, mi, 0, "UInt")
@@ -858,7 +865,7 @@ WinFit(hwnd) {
     If (!go)
         Return false
     WaitStable(hwnd, sig)
-    Band(Say("크기를 맞췄어요! 이제 화면을 확인할게요.", "크기 조정 완료. 화면을 확인합니다."), "F10 중지")
+    Band(Say("크기를 맞췄어요! 이제 화면을 확인할게요.", "크기 조정 완료. 화면을 확인합니다."), "F10 중지", 0, "", "stu_sized")
     Return cw >= FitMin
 }
 
@@ -885,9 +892,9 @@ Student_Open(hwnd, ByRef seq, ByRef over) {
             StudentStop()
         GetClient(hwnd, x, y, w, h)
         If (GameRatio(hwnd) = "4:3")
-            Band(Say("화면이 좁아서 창을 충분히 못 키웠어요. 게임을 16:9로 바꿔 주세요!", "화면이 좁아 창을 충분히 키우지 못했습니다. 게임을 16:9로 변경해 주십시오."), "가로 폭 " FitMin " 이상 필요 · 지금 " w " · 바꾼 뒤 F10", 8000)
+            Band(Say("화면이 좁아서 창을 충분히 못 키웠어요. 게임을 16:9로 바꿔 주세요!", "화면이 좁아 창을 충분히 키우지 못했습니다. 게임을 16:9로 변경해 주십시오."), "가로 폭 " FitMin " 이상 필요 · 지금 " w " · 바꾼 뒤 F10", 8000, "", "stu_narrow", w)
         Else
-            Band(Say("게임 창을 충분히 못 키웠어요. 창을 직접 키워 주세요!", "게임 창을 충분히 키우지 못했습니다. 창을 직접 키워 주십시오."), "가로 폭 " FitMin " 이상 필요 · 지금 " w " · 키운 뒤 F10", 8000)
+            Band(Say("게임 창을 충분히 못 키웠어요. 창을 직접 키워 주세요!", "게임 창을 충분히 키우지 못했습니다. 창을 직접 키워 주십시오."), "가로 폭 " FitMin " 이상 필요 · 지금 " w " · 키운 뒤 F10", 8000, "", "stu_small", w)
         Return false
     }
     Loop, 15 {                           ; 창이 막 앞으로 나왔을 수 있어 최대 3초
@@ -910,11 +917,11 @@ Student_Open(hwnd, ByRef seq, ByRef over) {
     If (!onList) {
         If (!Running || !WinActive("ahk_id " hwnd))
             StudentStop()
-        Band(Say("어라? 학생 목록이 안 보여요. 게임에서 학생 목록을 열어 주세요!", "학생 목록이 확인되지 않습니다. 게임에서 학생 목록을 열어 주십시오."), "학생 목록을 연 뒤 F10", 6000)
+        Band(Say("어라? 학생 목록이 안 보여요. 게임에서 학생 목록을 열어 주세요!", "학생 목록이 확인되지 않습니다. 게임에서 학생 목록을 열어 주십시오."), "학생 목록을 연 뒤 F10", 6000, "", "stu_nolist")
         Return false
     }
 
-    Band(Say("필터와 검색을 풀고 첫 학생부터 시작할게요!", "필터와 검색을 초기화하고 첫 학생부터 시작합니다."), "마우스 잠금 중 · F10 중지")
+    Band(Say("필터와 검색을 풀고 첫 학생부터 시작할게요!", "필터와 검색을 초기화하고 첫 학생부터 시작합니다."), "마우스 잠금 중 · F10 중지", 0, "", "stu_reset")
     LockMouse(true)
     ok := StudentFilter(hwnd)
     LockMouse(false)
@@ -923,7 +930,7 @@ Student_Open(hwnd, ByRef seq, ByRef over) {
     If (!ok || !WaitList(hwnd, 4000)) {
         If (!Running || !WinActive("ahk_id " hwnd))
             StudentStop()
-        Band(Say("어라? 필터를 못 풀었어요. 설정 창이 열려 있으면 닫아 주세요!", "필터를 초기화하지 못했습니다. 설정 창이 열려 있으면 닫아 주십시오."), "학생 목록을 연 뒤 F10", 6000)
+        Band(Say("어라? 필터를 못 풀었어요. 설정 창이 열려 있으면 닫아 주세요!", "필터를 초기화하지 못했습니다. 설정 창이 열려 있으면 닫아 주십시오."), "학생 목록을 연 뒤 F10", 6000, "", "stu_nofilter")
         Return false
     }
 
@@ -943,7 +950,7 @@ Student_Open(hwnd, ByRef seq, ByRef over) {
         If !IsStudentList(hwnd)
             Break
     }
-    Band(Say("어라? 첫 학생이 안 읽혀요. 게임 화면을 확인해 주세요!", "첫 학생이 판독되지 않습니다. 게임 화면을 확인해 주십시오."), "학생 목록을 연 뒤 F10", 6000)
+    Band(Say("어라? 첫 학생이 안 읽혀요. 게임 화면을 확인해 주세요!", "첫 학생이 판독되지 않습니다. 게임 화면을 확인해 주십시오."), "학생 목록을 연 뒤 F10", 6000, "", "stu_nofirst")
     Return false
 }
 
@@ -1080,6 +1087,7 @@ StudentWait(hwnd, ByRef seq, ByRef over, ms) {
         }
         If (!Running || !WinActive("ahk_id " hwnd))
             Return false
+        BandLive()               ; v0.35
         Sleep, 20
     }
     Return false
@@ -1087,7 +1095,7 @@ StudentWait(hwnd, ByRef seq, ByRef over, ms) {
 
 ; 한 바퀴 끝. 스캐너가 결과를 보낼 때까지(최대 5초) 기다렸다가, 확인할 것이 있으면 스캐너, 없으면 플래너를 앞으로
 StudentFinish(n) {
-    Band(Say("한 바퀴 다 돌았어요! 수고하셨어요, 선생님!", "한 바퀴를 모두 확인했습니다. 수고하셨습니다, 선생님."), n "명 넘김 · 결과 창으로 돌아갑니다", 0, "comp")
+    Band(Say("한 바퀴 다 돌았어요! 수고하셨어요, 선생님!", "한 바퀴를 모두 확인했습니다. 수고하셨습니다, 선생님."), n "명 확인 · 결과 창으로 돌아갑니다", 0, "comp", "stu_done", n)
     end := A_TickCount + 5000
     While (StudentSeq(over) >= 0 && A_TickCount < end)
         Sleep, 50
@@ -1100,7 +1108,7 @@ StudentFinish(n) {
         id := ScannerWin(), t := ""
         If (id)
             WinGetTitle, t, ahk_id %id%
-        If !InStr(t, "확인 필요")
+        If !InStr(StrSplit(t, "¦")[1], "확인 필요")      ; v0.35: 뒤에 붙은 띠 문구는 보지 않음
             id := WinExist("Blue Archive 선물 플래너 ahk_class Chrome_WidgetWin_1")
         If (id)
             WinActivate, ahk_id %id%
@@ -1113,10 +1121,10 @@ StudentFinish(n) {
 StudentStop() {
     WinBack()                            ; v0.32
     If (Running)
-        Band(Say("게임 창을 벗어나서 멈췄어요!", "게임 창을 벗어나 중단했습니다."), "이어서 하려면 스캐너 창에서 「자동 넘기기 시작」", 0, "process1")
+        Band(Say("게임 창을 벗어나서 멈췄어요!", "게임 창을 벗어나 중단했습니다."), "이어서 하려면 스캐너 창에서 「자동 넘기기 시작」", 0, "process1", "stu_left")
     Else {
         ToScanner()
-        Band(Say("멈췄어요! 스캐너 창을 확인해 주세요.", "중단했습니다. 스캐너 창을 확인해 주십시오."), "이어서 하려면 스캐너 창에서 「자동 넘기기 시작」", 0, "process1")
+        Band(Say("멈췄어요! 스캐너 창을 확인해 주세요.", "중단했습니다. 스캐너 창을 확인해 주십시오."), "이어서 하려면 스캐너 창에서 「자동 넘기기 시작」", 0, "process1", "stu_stop")
     }
     Sleep, 3500
     ExitApp
@@ -1125,8 +1133,13 @@ StudentStop() {
 ; ── v0.18: 게임 위 안내 띠 ──
 ; line 캐릭터 대사, sub 작은 글씨, ms 뒤 숨김(0 = 다음 안내까지 유지)
 ;   게임 창이 없거나 최소화돼 있으면 예전처럼 화면 구석 툴팁
+;   key = 문구 이름표(v0.35), num = 웹 문구의 {n} 자리에 넣을 값
 ;   face = 캐릭터 표정(v0.21). 안 정하면 잠깐 뜨는 안내(ms > 0, 모두 중지·확인 필요)는 process1, 나머지는 process2
-Band(line, sub := "", ms := 0, face := "") {
+Band(line, sub := "", ms := 0, face := "", key := "", num := "") {
+    If (key != "")               ; v0.35: 웹이 이 이름표의 문구를 보냈으면 그것으로 바꿈
+        BandArg := {line: line, sub: sub, face: face, key: key, num: num}, WebPick(line, sub, face, key, num)
+    Else
+        BandArg := ""
     If (face = "")
         face := ms ? "process1" : "process2"
     SetTimer, BandOff, Off      ; 앞서 걸어 둔 끄기 타이머가 진행 표시를 지우지 않게
@@ -1154,6 +1167,64 @@ Band(line, sub := "", ms := 0, face := "") {
     }
     If (ms)
         SetTimer, BandOff, -%ms%
+}
+
+; ── v0.35: 띠 문구를 웹에서 바꾸기(exe를 다시 받지 않게 — 사용자 목표) ──
+; 스캐너 창 제목 뒤에 "¦이름표=대사~작은 글씨~표정¦이름표=...¦"가 있으면 그 이름표의 문구만 바꿈. 없으면 아래 코드의 기본 문구
+;   비운 칸은 기본값 그대로, 작은 글씨 "-" = 지움, {n} = 숫자(몇 명·몇 번째). 말투는 웹이 테마에 맞춰 골라 보냄
+;   now = 읽는 동안(scan·stu_scan) 그 문구 대신 띄움. 웹이 바꾸면 바로 따라감 → 순서·시점도 웹이 정함. 그만 띄우려면 "now="로 비워 보냄
+;   한 번 받은 문구는 기억함(마지막 완료 띠는 제목이 바뀐 뒤에 뜨므로)
+WebRead() {
+    id := ScannerWin()
+    If (!id)
+        Return
+    WinGetTitle, t, ahk_id %id%
+    a := InStr(t, "¦"), b := InStr(t, "¦", false, 0)
+    If (!a || b <= a)
+        Return
+    raw := SubStr(t, a + 1, b - a - 1)
+    If (raw == WebRaw)
+        Return
+    o := {}
+    For i, part in StrSplit(raw, "¦") {
+        p := InStr(part, "=")
+        If (p > 1)
+            o[Trim(SubStr(part, 1, p - 1))] := StrSplit(SubStr(part, p + 1), "~", " ")
+    }
+    WebRaw := raw, WebMsgs := o
+}
+
+; 이름표에 맞는 웹 문구. 읽는 동안은 now가 먼저. 없으면 ""
+WebFind(key) {
+    If ((key = "scan" || key = "stu_scan") && IsObject(WebMsgs["now"]) && WebMsgs["now"][1] != "")
+        Return WebMsgs["now"]
+    Return WebMsgs[key]
+}
+
+WebPick(ByRef line, ByRef sub, ByRef face, key, num) {
+    WebRead()
+    m := WebFind(key), BandNow := IsObject(WebMsgs["now"]) ? WebMsgs["now"][1] "~" WebMsgs["now"][2] "~" WebMsgs["now"][3] : ""
+    If !IsObject(m)
+        Return
+    If (m[1] != "")
+        line := StrReplace(m[1], "{n}", num)
+    If (m[2] = "-")
+        sub := ""
+    Else If (m[2] != "" && !(num = "" && InStr(m[2], "{n}")))      ; 넣을 숫자가 아직 없으면 기본 작은 글씨
+        sub := StrReplace(m[2], "{n}", num)
+    f := m[3]
+    If f in start,process1,process2,comp
+        face := f
+}
+
+; 읽는 동안 웹이 now를 바꿨으면 띠를 다시 그림(기다리는 반복에서 부름)
+BandLive() {
+    If (!IsObject(BandArg) || (BandArg.key != "scan" && BandArg.key != "stu_scan"))
+        Return
+    WebRead()
+    o := WebMsgs["now"], s := IsObject(o) ? o[1] "~" o[2] "~" o[3] : ""
+    If !(s == BandNow)
+        Band(BandArg.line, BandArg.sub, 0, BandArg.face, BandArg.key, BandArg.num)
 }
 
 ; v0.23: 대사를 시간에 맞춰 이어서 그림(늦게 불려도 그만큼 한꺼번에 나옴)
