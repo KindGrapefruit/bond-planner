@@ -59,6 +59,11 @@ header a{color:#fff}
 .lp .ctl .shuf[aria-pressed=true]{background:rgba(255,255,255,.3)}.lp .ctl .shuf[aria-pressed=true] svg{opacity:1}
 .lp .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 @media(max-width:840px){header:has(.halo.lp){padding-bottom:84px}.halo.lp{right:20px;top:auto;bottom:8px;width:min(180px,calc(100vw - 140px));--fs:12px}}
+/* 12/27(사용자 요청): 배너는 올라가고 플레이어(헤일로)만 제자리에 고정. 흰 본문 위에서도 보이게 배너색 받침(::before)이 스크롤 40px에 걸쳐 나타남(--pin 0~1, 맨 끝 pinHalo).
+   휴대폰·좁은 창(840px 이하)은 화면을 너무 가려서 예전처럼 배너와 함께 올라감 */
+@media(min-width:841px){.halo.lp{position:fixed;z-index:40}
+  .halo.lp::before{content:"";position:absolute;z-index:-1;inset:-8px -14px;border-radius:16px;background:linear-gradient(115deg,var(--h2),var(--h3));box-shadow:0 4px 16px rgba(10,40,90,.28);opacity:var(--pin,0)}
+  .halo.lp.pin{pointer-events:auto}}
 /* 헤일로 뒤는 삼각형 무늬를 서서히 지워 그라데이션만 보이게(사용자 요청). 가운데 = 헤일로 중심 */
 header:has(.halo.lp)::before,header:has(.halo.lp) .eggbg.hd i{--lm:radial-gradient(ellipse 300px 185px at calc(100% - 130px) 66px,transparent 42%,#000 100%);-webkit-mask:var(--lm);mask:var(--lm)}
 @media(max-width:840px){header:has(.halo.lp)::before,header:has(.halo.lp) .eggbg.hd i{--lm:radial-gradient(ellipse 200px 125px at calc(100% - 110px) calc(100% - 91px),transparent 42%,#000 100%)}}
@@ -1558,6 +1563,9 @@ if (window.BondLive) BondLive.refresh().then(r => {
 document.addEventListener('click', e => { if (e.target.id === 'liveApply') location.reload(); }); // 입력값은 localStorage에 저장돼 있어 새로고침해도 유지
 // 12/26 헤일로 LP + BGM(bgm.js). muted = 아래 띠의 소리 끄기(BGM은 계속 돌고 소리만 0), hold = 스캔 안내가 시작될 때부터 완료 화면이 닫힐 때까지 멈췄다가 이어서 재생
 HaloLP.init($('halo'), { muted: () => muted, hold: () => $('scene').open || !!scanPoll });
+// 12/27 플레이어 고정: 스크롤한 만큼 받침을 나타냄. 받침이 보일 때는 뒤에 가린 버튼이 눌리지 않게 .pin으로 클릭을 막음
+{ const h = $('halo'), pinHalo = () => { const p = Math.max(0, Math.min(1, scrollY / 40)); h.style.setProperty('--pin', p); h.classList.toggle('pin', p > 0); };
+  addEventListener('scroll', pinHalo, { passive: true }); pinHalo(); }
 // ---------- 하트 헤일로·테마 전환 이펙트 (12/26, test_easter_egg.html에서 합침) ----------
 (() => {
   let hhSrc; const root = document.documentElement, btn = $('toneBtn'), R = Math.random, rnd = (a, b) => a + R() * (b - a), S = Math.sin;
