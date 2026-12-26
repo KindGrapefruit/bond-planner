@@ -34,7 +34,7 @@ header h1{font-size:clamp(30px,5vw,46px);font-weight:800;word-break:keep-all}
 @media(max-width:480px){header h1{font-size:clamp(20px,7.2vw,30px)}} /* 12/26: 휴대폰에서 제목이 한 줄로 */
 header p{margin:0;max-width:62ch;opacity:.92}
 header a{color:#fff}
-/* 12/27(사용자 요청): 배너 가운데 공지. 닫으면 다시 안 뜸(localStorage 'bondPlanner.notice' = 닫은 공지의 data-id). 넓은 창은 제목과 플레이어 사이, 좁은 창은 제목 아래 */
+/* 12/27(사용자 요청): 배너 가운데 공지. 닫으면 다시 안 뜸(localStorage 'bondPlanner.notice' = 닫은 공지의 data-id). 넓은 창은 제목과 플레이어 사이, 좁은 창은 제목 아래. 글은 .ta(아로나)·.tp(프라나) 둘 다 쓸 것. 보조 프로그램은 다른 화면과 같이 "보조 프로그램"과 파일 이름으로만 부름 */
 .notice{position:relative;max-width:600px;margin-top:4px;padding:10px 46px 10px 16px;border-radius:12px;background:rgba(6,30,70,.34);border:1.5px solid rgba(255,255,255,.5);font-size:var(--f14);line-height:1.45;word-break:keep-all}
 .notice[hidden]{display:none}
 header .notice p{max-width:none;opacity:1}
@@ -99,6 +99,9 @@ input,select{background:var(--field);border:1.5px solid var(--line);border-radiu
 header select,header input{color:var(--ink)}
 input:focus-visible,select:focus-visible,button:focus-visible{outline:3px solid var(--halo);outline-offset:1px}
 button{cursor:pointer;border:0;border-radius:8px;min-height:44px;padding:8px 14px;background:var(--card);border:1.5px solid var(--line)}
+/* 12/27(사용자 선택 C): 표 위의 버튼은 테두리가 배경에 묻혀서(명암비 1.24) 흰 바탕 + 테마색 테두리·글자로. 고른 버튼은 아래 규칙대로 테마색으로 채움. 색은 변수라 Plana는 보라 */
+.fold,.filter button,.sortsel button,#stuScan{background:var(--field);border-color:var(--blue);color:var(--blue-d)}
+@media(hover:hover){.fold:hover,.filter button:hover,.sortsel button:hover,#stuScan:hover{background:color-mix(in srgb,var(--blue) 12%,var(--field))}}
 button.go{background:var(--blue);border-color:var(--blue);color:#fff;font-weight:700;padding:10px 22px;font-size:17px}
 button.go:disabled{opacity:.6;cursor:wait}
 .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
@@ -445,8 +448,8 @@ header::before{content:"";position:absolute;inset:0;background:var(--tri-hd,none
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 /* 12/27(사용자 요청): 글꼴을 키우며 같이 커진 버튼 글자를 PC에서만 다시 줄임. 선물칸 위 줄(전체·보유 중·선물 스캔·수량 모두 지우기)은 높이도 46 → 38px. 휴대폰은 누르기 쉽게 예전 크기 그대로 */
 @media(min-width:601px){
-  .sortsel button,.fold,.filter button,.rc .dn,.go-bar .mute,.go-bar .reset{font-size:15.5px}
-  .filter button{min-height:38px;padding-block:4px;line-height:1.4}
+  .sortsel button,.fold,.filter button,#stuScan,.rc .dn,.go-bar .mute,.go-bar .reset{font-size:15.5px}
+  .filter button,#stuScan{min-height:38px;padding-block:4px;line-height:1.4} /* 12/27: 「학생 스캔」도 「선물 스캔」과 같게 */
   .stu .pr,.stu .hd{font-size:var(--fs)}
   .stu .fl{gap:0} /* 숨은 칸 이름과의 간격 때문에 버튼보다 1px 아래로 밀리던 것 */
   .stu .fl select,.stu .fl input{height:28px;min-height:28px;padding-block:0;font-size:var(--fs);line-height:1.2} /* 스탯·랭크 칸도 우선·보류 버튼과 같은 높이·글자(폭은 그대로). 32px·15.5px, 28px·15.5px와 비교해 사용자가 고름 */
@@ -459,8 +462,8 @@ header::before{content:"";position:absolute;inset:0;background:var(--tri-hd,none
   <div class="wrap">
     <h1>Blue Archive 선물 플래너</h1>
     <div class="skins" role="group" aria-label="색 테마 고르기"><span>테마</span><button type="button" id="toneBtn" class="tone-heart" aria-label="색 테마 바꾸기"><img src="images/halo_a5.png" alt=""></button></div>
-    <div class="notice" id="notice" data-id="261227-scan-helper" role="note" hidden>
-      <p><small>2026-12-27</small><br><b>스크롤헬퍼가 스캔헬퍼로 변경되었습니다. (학생 스캔 기능 추가)</b><br>기존 스크롤헬퍼(scroll_helper.exe)는 삭제해 주시고, 스캔헬퍼(scan_helper.exe)를 새로 다운받아 주세요.</p>
+    <div class="notice" id="notice" data-id="261227-student-scan" role="note" hidden>
+      <p><small>2026-12-27</small><br><span class="ta"><b>학생 스캔이 새로 생겼어요!</b><br>게임에서 인연 랭크와 성급을 읽어 와요. 보조 프로그램도 바뀌었으니 예전 scroll_helper.exe는 지우고, 새 scan_helper.exe를 받아 주세요!</span><span class="tp"><b>학생 스캔 기능이 추가되었습니다.</b><br>게임에서 인연 랭크와 성급을 읽어 옵니다. 이전 보조 프로그램 scroll_helper.exe는 삭제하고, 새 scan_helper.exe를 받아 주십시오.</span></p>
       <button type="button" aria-label="공지 닫기 (다시 표시하지 않음)" title="닫기 (다시 표시하지 않음)">✕</button>
     </div>
   </div>

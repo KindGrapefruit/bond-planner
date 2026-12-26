@@ -202,7 +202,7 @@ function show(s) {
     w.innerHTML = '<h2>보조 프로그램 받기</h2><p>학생을 대신 넘겨 주는 보조 프로그램을 <b>바탕화면에 저장</b>합니다. 실행은 게임 화면을 공유한 뒤에 합니다.</p>' +
       '<p>선물 스캔에서 쓰는 것과 같은 파일이지만, <b>예전에 받은 것(scroll_helper.exe)은 학생을 넘기지 못합니다</b>. 예전 파일은 지우셔도 됩니다.</p>' +
       '<p class="sub">설치 과정 없는 파일 하나입니다. 다음에 이 페이지에서 바로 켤 수 있도록 Windows에 실행 주소(ba-gift-scan)만 등록합니다.</p>' + HELPER_INFO + '<p id="msg" role="status"></p>';
-    acts([['바탕화면에 다운로드', saveHelper, true], ['scan_helper를 이미 받음', () => { saved = '저장한 곳'; show('share'); }], ['방법 다시 고르기', () => show('mode')]]);
+    acts([['바탕화면에 다운로드', saveHelper, true], ['scan_helper.exe를 이미 받음', () => { saved = '저장한 곳'; show('share'); }], ['방법 다시 고르기', () => show('mode')]]);
   } else if (s === 'share') {
     w.innerHTML = '<h2>1. 게임 화면 공유</h2><p>버튼을 누르면 뜨는 창에서 <b>BlueArchive</b>를 골라 「공유」를 누르시면 됩니다.</p>' +
       '<p class="sub"><b>목록에 게임이 없으면</b> 작업 표시줄에서 게임을 한 번 눌러 주세요. 최소화된 게임은 목록에 나오지 않습니다.</p>' +
