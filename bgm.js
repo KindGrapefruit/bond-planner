@@ -7,7 +7,7 @@ const PI = Math.PI;
 // 12/26 사용자 확정값. g = 빛(소리가 가장 작을 때~클 때의 밝기, 평소 대비 %), r = 회전(가장 느린 곡~빠른 곡, RPM 대비 %)
 const TUNE = { gMin: 20, gMax: 200, rMin: 55, rMax: 290 }, RPM = 3;
 const ERR = '음원을 못 불러왔습니다';
-const VOL = .068; // 실제 음량(시험 페이지 볼륨 막대 50% = .085에서 20% 줄임, 사용자 요청)
+const VOL = .068; // 실제 음량(시험 페이지 볼륨 막대 50% = .085에서 20% 줄임, 사용자 요청). 12/27부터 음량 숫자 50일 때의 값
 
 // 원본 PNG에서 잰 색
 const PAL = {
@@ -196,9 +196,9 @@ function init(box, opt) {
   const ui = document.createElement('div'); ui.className = 'deck';
   ui.innerHTML = `<div class="names" aria-hidden="true"></div>
     <button type="button" class="grab" aria-label="BGM 재생·멈춤. 좌우 화살표 키로 곡 바꾸기"></button>
-    <div class="ctl"><button type="button" class="prev" aria-label="이전 곡">${icon('M5 5h3v14H5zM20 5v14L9 12z')}</button><button type="button" class="play">${icon(PLAY)}</button><button type="button" class="next" aria-label="다음 곡">${icon('M16 5h3v14h-3zM4 5v14l11-7z')}</button><button type="button" class="shuf" aria-pressed="false">${icon(SHUF)}</button></div><span class="sr" role="status"></span>`;
+    <div class="ctl"><button type="button" class="prev" aria-label="이전 곡">${icon('M5 5h3v14H5zM20 5v14L9 12z')}</button><button type="button" class="play">${icon(PLAY)}</button><button type="button" class="next" aria-label="다음 곡">${icon('M16 5h3v14h-3zM4 5v14l11-7z')}</button><button type="button" class="shuf" aria-pressed="false">${icon(SHUF)}</button><span class="volw"><button type="button" class="vol" aria-expanded="false" title="BGM 음량"></button><span class="vpop"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9.5h3.5L11 5.5v13L6.5 14.5H3z"/><path class="w" d="M14.5 9.5a3.8 3.8 0 0 1 0 5M17.3 6.8a7.6 7.6 0 0 1 0 10.4"/></svg><span class="vbar" role="slider" tabindex="0" aria-label="BGM 음량" aria-orientation="vertical" aria-valuemin="0" aria-valuemax="100"><i></i></span></span></span></div><span class="sr" role="status"></span>`;
   ui.prepend(cv); box.append(ui); box.classList.add('lp'); box.removeAttribute('aria-hidden');
-  const q = s => ui.querySelector(s), names = q('.names'), grab = q('.grab'), info = q('.sr'), shufBtn = q('.shuf'), playBtn = q('.play');
+  const q = s => ui.querySelector(s), names = q('.names'), grab = q('.grab'), info = q('.sr'), shufBtn = q('.shuf'), playBtn = q('.play'), volBtn = q('.vol'), volBox = q('.volw'), volBar = q('.vbar');
 
   // on = 사용자가 재생을 누른 상태, held = 스캔 때문에 잠시 멈춤. 실제로 도는 것은 live()
   let on = false, held = false, rot = 0, speed = 0, last = performance.now(), lvl = 0, glowMul = 1, seen = true;
@@ -206,6 +206,7 @@ function init(box, opt) {
   let pos = 0, target = 0, vel = 0, track = 0, drag = null, err = false;
   // order: 자리 → 곡 번호. 셔플을 켜면 지금 곡은 제자리에 두고 나머지를 섞음(모든 곡이 다 나올 때까지 겹치지 않고, 이전 곡으로도 돌아갈 수 있음)
   let shuffle = false, order = TRACKS.map((_, i) => i);
+  let vol = 50; // 음량 숫자 0~100(12/27 사용자 요청). 50 = VOL, 100 = 그 4배, 0 = 무음
   const songAt = p => order[wrap(p)];
   const live = playing = () => on && !held;
   const showPlay = () => { playBtn.innerHTML = icon(on ? PAUSE : PLAY); playBtn.setAttribute('aria-label', on ? 'BGM 멈춤' : 'BGM 재생'); };
@@ -213,7 +214,7 @@ function init(box, opt) {
   // resume = 지난번에 재생 중이었는데 브라우저가 소리를 막아 첫 클릭·키 입력을 기다리는 중
   let resume = false, leaving = false;
   const KEY = 'bondPlanner.bgm';
-  const save = () => { try { localStorage.setItem(KEY, JSON.stringify({ song: LIST[track][1], shuffle, on: on || resume })); } catch (e) {} };
+  const save = () => { try { localStorage.setItem(KEY, JSON.stringify({ song: LIST[track][1], shuffle, vol, on: on || resume })); } catch (e) {} };
   const setOn = v => { on = v; showPlay(); bgm.start(); };
   const toggle = () => { resume = false; setOn(!on); save(); };
   const goTo = t => { target = t; const i = songAt(t); if (i !== track) { track = i; bgm.change(); save(); } };
@@ -267,7 +268,7 @@ function init(box, opt) {
       P.forEach(p => {
         if (p.goal > p.g && p.a.readyState < 3) return;                            // 아직 받는 중이면 기다렸다가 키움
         p.g = p.goal > p.g ? Math.min(p.goal, p.g + dt / p.sec) : Math.max(p.goal, p.g - dt / p.sec);
-        if (p.gn) p.gn.gain.setTargetAtTime(mute ? 0 : Math.max(0, Math.min(1, p.g * duck * VOL * p.k)), ctx.currentTime, .015);
+        if (p.gn) p.gn.gain.setTargetAtTime(mute ? 0 : Math.max(0, Math.min(1, p.g * duck * VOL * (vol / 50) ** 2 * p.k)), ctx.currentTime, .015);
         if (!p.g && !p.goal && !p.a.paused) p.a.pause();
       });
       const p = P[cur], a = p.a, here = p.i === track;
@@ -344,6 +345,37 @@ function init(box, opt) {
   });
   playBtn.onclick = toggle; shufBtn.onclick = () => { setShuffle(!shuffle); save(); }; q('.prev').onclick = () => goTo(target - 1); q('.next').onclick = () => goTo(target + 1);
 
+  // ---------- 음량: 평소엔 숫자, 누르면 세로 막대(12/27 사용자 요청, 시안 1+3 조합). 숫자를 바로 위아래로 끌어도 됨 ----------
+  const setVol = v => {
+    vol = Math.max(0, Math.min(100, Math.round(v))); volBtn.textContent = vol; volBtn.setAttribute('aria-label', 'BGM 음량 ' + vol);
+    volBar.setAttribute('aria-valuenow', vol); volBar.firstChild.style.height = vol + '%';
+  };
+  const volOpen = v => { volBox.classList.toggle('open', v); volBtn.setAttribute('aria-expanded', v); };
+  let vd = null, volMoved = false; // 숫자를 끄는 중: { id, y0, y, v, live }. 1.5px에 1씩, 위로 = 크게. 4px 넘게 움직이면 누르기가 아니라 끌기
+  volBtn.addEventListener('pointerdown', e => {
+    if (e.button || vd) return;
+    volMoved = false; vd = { id: e.pointerId, y0: e.clientY, y: e.clientY, v: vol, live: false }; volBtn.setPointerCapture(e.pointerId);
+  });
+  volBtn.addEventListener('pointermove', e => {
+    if (!vd || vd.id !== e.pointerId) return;
+    if (!vd.live) { if (Math.abs(e.clientY - vd.y0) < 4) return; vd.live = volMoved = true; volBtn.classList.add('on'); }
+    vd.v = Math.max(0, Math.min(100, vd.v + (vd.y - e.clientY) / 1.5)); vd.y = e.clientY; setVol(vd.v); // 끝에서 더 끌어도 되돌리면 바로 움직이게
+  });
+  const volEnd = e => { if (!vd || vd.id !== e.pointerId) return; if (vd.live) save(); vd = null; volBtn.classList.remove('on'); };
+  for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) volBtn.addEventListener(n, volEnd);
+  volBtn.addEventListener('click', () => { if (volMoved) { volMoved = false; return; } volOpen(!volBox.classList.contains('open')); });
+  addEventListener('pointerdown', e => { if (!volBox.contains(e.target)) volOpen(false); }, true); // 바깥을 누르면 닫힘
+  let vb = null; // 막대를 누르거나 끄는 중인 포인터
+  const volAt = e => { const r = volBar.getBoundingClientRect(), p = parseFloat(getComputedStyle(volBar).paddingTop); setVol((r.bottom - p - e.clientY) / (r.height - 2 * p) * 100); };
+  volBar.addEventListener('pointerdown', e => { if (e.button || vb !== null) return; vb = e.pointerId; volBar.setPointerCapture(vb); volAt(e); });
+  volBar.addEventListener('pointermove', e => { if (vb === e.pointerId) volAt(e); });
+  for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) volBar.addEventListener(n, e => { if (vb === e.pointerId) { vb = null; save(); } });
+  volBox.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && volBox.classList.contains('open')) { volOpen(false); volBtn.focus(); return; }
+    const d = { ArrowUp: 5, ArrowRight: 5, ArrowDown: -5, ArrowLeft: -5 }[e.key]; if (!d) return;
+    e.preventDefault(); setVol(vol + d); save();
+  });
+
   // ---------- 그리기 ----------
   const slots = [-1, 0, 1].map(() => names.appendChild(document.createElement('span')));
   function drawNames() { // 곡 이름은 링 아래에서 좌우로 이동(사용자 선택). 멈추면 지금 곡만 보임
@@ -393,7 +425,7 @@ function init(box, opt) {
   // ---------- 지난번 상태 이어받기 ----------
   let old = {}; try { old = JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) {}
   { const i = LIST.findIndex(t => t[1] === old.song); if (i > 0) track = target = pos = i; }
-  showPlay(); setShuffle(!!old.shuffle);
+  showPlay(); setShuffle(!!old.shuffle); setVol(Number.isFinite(old.vol) ? old.vol : 50);
   if (old.on) {
     resume = true;
     const go = () => { if (!resume) return; resume = false; off(); if (!on) setOn(true); };
@@ -405,7 +437,7 @@ function init(box, opt) {
   // 페이지를 떠날 때 브라우저가 멈춘 것은 사용자가 멈춘 것으로 치지 않음. 뒤로 가기로 돌아오면 이어서
   addEventListener('pagehide', () => { leaving = true; });
   addEventListener('pageshow', e => { leaving = false; if (e.persisted && on) bgm.start(); });
-  box.haloLP = () => ({ on, resume, shuffle, order, target, held, track, speed, glowMul, mix }); // 확인용
+  box.haloLP = () => ({ on, resume, shuffle, vol, order, target, held, track, speed, glowMul, mix }); // 확인용
 }
 return { init, playing: () => playing() };
 })();

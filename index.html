@@ -75,6 +75,15 @@ header .notice p{max-width:none;opacity:1}
 .lp .ctl svg{width:17px;height:17px;fill:#fff}
 .lp .ctl .shuf svg{opacity:.55}
 .lp .ctl .shuf[aria-pressed=true]{background:rgba(255,255,255,.3)}.lp .ctl .shuf[aria-pressed=true] svg{opacity:1}
+.lp .ctl .vol{width:34px;box-sizing:border-box;padding-top:2px;cursor:ns-resize;touch-action:none;font-size:var(--fs);line-height:1;font-variant-numeric:tabular-nums}.lp .ctl .vol.on{background:rgba(255,255,255,.3)} /* 음량 숫자: 누르면 세로 막대, 위아래로 끌어도 됨 */
+.lp .volw{position:relative}.lp .open .vol{background:rgba(255,255,255,.3)}
+.lp .vpop{display:none;position:absolute;z-index:2;left:50%;top:32px;width:40px;margin-left:-20px;padding-top:8px;border-radius:10px;background:rgba(10,40,90,.88);box-shadow:0 4px 14px rgba(10,40,90,.3);pointer-events:auto}
+.lp .open .vpop{display:block}.lp .vpop svg{display:block;margin:0 auto}.lp .vpop .w{fill:none;stroke:#fff;stroke-width:2;stroke-linecap:round}
+.lp .vbar{display:block;position:relative;height:120px;padding:10px 0;box-sizing:border-box;cursor:pointer;touch-action:none;border-radius:10px} /* 위아래 여백 10px도 눌리게(0·100을 맞추기 쉽게) */
+.lp .vbar:focus-visible{outline:3px solid var(--halo)}
+.lp .vbar::before{content:"";display:block;width:6px;height:100px;margin:0 auto;border-radius:3px;background:rgba(255,255,255,.3)}
+.lp .vbar i{position:absolute;left:50%;bottom:10px;width:6px;margin-left:-3px;border-radius:3px;background:#fff}
+@media(max-width:840px){.lp .vpop{top:auto;bottom:32px}} /* 머리말 아래 끝에서 잘리지 않게 위로 펼침 */
 .lp .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 @media(max-width:840px){header:has(.halo.lp){padding-bottom:84px}.halo.lp{right:20px;top:auto;bottom:8px;width:min(180px,calc(100vw - 140px));--fs:12px}}
 /* 12/27(사용자 요청): 배너는 올라가고 플레이어(헤일로)만 제자리에 고정. 흰 본문 위에서도 보이게 배너색 받침(::before)이 스크롤 40px에 걸쳐 나타남(--pin 0~1, 맨 끝 pinHalo).
