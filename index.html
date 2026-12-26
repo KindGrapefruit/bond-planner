@@ -69,7 +69,8 @@ header .notice p{max-width:none;opacity:1}
 .lp button{all:unset;cursor:pointer;pointer-events:auto}
 .lp button:focus-visible{outline:3px solid var(--halo)}
 .lp .grab{position:absolute;left:8%;right:8%;top:8px;bottom:48px;cursor:grab;border-radius:50%}
-.lp.drag .grab{cursor:grabbing}
+.lp .tgrab{position:absolute;left:-14px;right:-14px;top:calc(100% - 49px);height:23px;cursor:grab;pointer-events:auto;touch-action:pan-y} /* 곡 이름 자리: 휠·끌기로 곡 바꾸기 */
+.lp.drag .grab,.lp.drag .tgrab{cursor:grabbing}
 .lp .ctl button{width:28px;height:26px;display:grid;place-items:center;border-radius:6px}
 .lp .ctl button:hover{background:rgba(255,255,255,.22)}
 .lp .ctl svg{width:17px;height:17px;fill:#fff}

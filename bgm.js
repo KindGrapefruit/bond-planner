@@ -180,7 +180,7 @@ const LIST = [
   ['Usagi Flap', 'c/cc/Track_113_Nor_Usagi_Flap.ogg', -7.6, 170, .006],
   ['Walkthrough', 'b/bc/Track_44_Nor_Walkthrough.ogg', -9.9, 160, .012],
 ];
-const TRACKS = LIST.map(t => t[0]);
+const TRACKS = LIST.map((t, i) => `${i + 1}. ${t[0]}`); // 번호 = 목록 순서(셔플해도 그대로, 12/27 사용자 요청)
 const BPMS = LIST.map(t => t[3]).filter(Boolean), BPM0 = Math.min(...BPMS), BPM1 = Math.max(...BPMS); // 가장 느린 곡·빠른 곡
 const N = TRACKS.length, wrap = i => ((i % N) + N) % N;
 const STEP = 50 * PI / 180;           // 트랙 하나 = 링 50°
@@ -195,10 +195,10 @@ function init(box, opt) {
   const SHUF = 'M2 19.5C9.5 19 11.2 14.8 13 11.3 14.2 9 15.3 8.2 17 8.1V11l5.5-4.7L17 1.7v2.9C13.6 4.8 11.9 6.7 10.5 9.5 8.7 13.2 7.4 16 2 16.5zM2 4.5C5.9 4.8 8.2 6.1 9.7 8.1L8.2 10.8C7 9 5.3 7.8 2 7.5zM12.9 13.7C14 15.2 15.2 15.8 17 15.9V13l5.5 4.7L17 22.3v-2.9C14.3 19.2 12.7 18.1 11.4 16.5z'; // 리본 두 줄이 입체교차하는 모양(사용자가 시안 4번 선택)
   const ui = document.createElement('div'); ui.className = 'deck';
   ui.innerHTML = `<div class="names" aria-hidden="true"></div>
-    <button type="button" class="grab" aria-label="BGM 재생·멈춤. 좌우 화살표 키로 곡 바꾸기"></button>
+    <button type="button" class="grab" aria-label="BGM 재생·멈춤. 좌우 화살표 키로 곡 바꾸기"></button><div class="tgrab" aria-hidden="true"></div>
     <div class="ctl"><button type="button" class="prev" aria-label="이전 곡">${icon('M5 5h3v14H5zM20 5v14L9 12z')}</button><button type="button" class="play">${icon(PLAY)}</button><button type="button" class="next" aria-label="다음 곡">${icon('M16 5h3v14h-3zM4 5v14l11-7z')}</button><button type="button" class="shuf" aria-pressed="false">${icon(SHUF)}</button><span class="volw"><button type="button" class="vol" aria-expanded="false" title="BGM 음량"></button><span class="vpop"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9.5h3.5L11 5.5v13L6.5 14.5H3z"/><path class="w" d="M14.5 9.5a3.8 3.8 0 0 1 0 5M17.3 6.8a7.6 7.6 0 0 1 0 10.4"/></svg><span class="vbar" role="slider" tabindex="0" aria-label="BGM 음량" aria-orientation="vertical" aria-valuemin="0" aria-valuemax="100"><i></i></span></span></span></div><span class="sr" role="status"></span>`;
   ui.prepend(cv); box.append(ui); box.classList.add('lp'); box.removeAttribute('aria-hidden');
-  const q = s => ui.querySelector(s), names = q('.names'), grab = q('.grab'), info = q('.sr'), shufBtn = q('.shuf'), playBtn = q('.play'), volBtn = q('.vol'), volBox = q('.volw'), volBar = q('.vbar');
+  const q = s => ui.querySelector(s), names = q('.names'), grab = q('.grab'), tgrab = q('.tgrab'), info = q('.sr'), shufBtn = q('.shuf'), playBtn = q('.play'), volBtn = q('.vol'), volBox = q('.volw'), volBar = q('.vbar');
 
   // on = 사용자가 재생을 누른 상태, held = 스캔 때문에 잠시 멈춤. 실제로 도는 것은 live()
   let on = false, held = false, rot = 0, speed = 0, last = performance.now(), lvl = 0, glowMul = 1, seen = true;
@@ -207,6 +207,8 @@ function init(box, opt) {
   // order: 자리 → 곡 번호. 셔플을 켜면 지금 곡은 제자리에 두고 나머지를 섞음(모든 곡이 다 나올 때까지 겹치지 않고, 이전 곡으로도 돌아갈 수 있음)
   let shuffle = false, order = TRACKS.map((_, i) => i);
   let vol = 50; // 음량 숫자 0~100(12/27 사용자 요청). 50 = VOL, 100 = 그 4배, 0 = 무음
+  // axis: 곡 이름이 움직이는 방향. 'x' = 좌우(헤일로·버튼·자동), 'y' = 제목·헤일로에서 휠(다음 곡이 아래에), 'drag' = 제목 세로 끌기(다음 곡이 위에). 휠과 끌기의 방향이 반대인 것은 사용자 확정(12/27)
+  let axis = 'x';
   const songAt = p => order[wrap(p)];
   const live = playing = () => on && !held;
   const showPlay = () => { playBtn.innerHTML = icon(on ? PAUSE : PLAY); playBtn.setAttribute('aria-label', on ? 'BGM 멈춤' : 'BGM 재생'); };
@@ -217,7 +219,7 @@ function init(box, opt) {
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify({ song: LIST[track][1], shuffle, vol, on: on || resume })); } catch (e) {} };
   const setOn = v => { on = v; showPlay(); bgm.start(); };
   const toggle = () => { resume = false; setOn(!on); save(); };
-  const goTo = t => { target = t; const i = songAt(t); if (i !== track) { track = i; bgm.change(); save(); } };
+  const goTo = (t, ax = 'x') => { if (t !== target) axis = ax; target = t; const i = songAt(t); if (i !== track) { track = i; bgm.change(); save(); } };
 
   function setShuffle(v) {
     shuffle = v;
@@ -309,35 +311,60 @@ function init(box, opt) {
 
   // ---------- 손으로 돌리기 ----------
   let moved = false;
-  grab.addEventListener('pointerdown', e => {
+  const nameGap = () => parseFloat(getComputedStyle(slots[0]).fontSize) * 1.45; // 위아래로 움직일 때 곡 이름 사이 거리(px)
+  const down = e => {
     moved = false; if (e.button || drag) return;
+    const el = e.currentTarget, title = el === tgrab;
     const r = cv.getBoundingClientRect();
     // 링 뒤쪽(위쪽 가장자리)을 잡으면 반대 방향: 잡은 곳이 손을 따라오게
-    const back = (e.clientY - r.top - r.height / 2) / (r.width * RX * RY) < -.55;
-    drag = { id: e.pointerId, x: e.clientX, x0: e.clientX, cx: r.left + r.width / 2, R: r.width * RX, dir: back ? -1 : 1, add: 0, live: false, log: [] };
-    grab.setPointerCapture(e.pointerId);
-  });
-  grab.addEventListener('pointermove', e => {
+    const back = !title && (e.clientY - r.top - r.height / 2) / (r.width * RX * RY) < -.55;
+    drag = { id: e.pointerId, title, vert: false, y: e.clientY, y0: e.clientY, x: e.clientX, x0: e.clientX, cx: r.left + r.width / 2, R: r.width * RX, dir: back ? -1 : 1, add: 0, live: false, log: [] };
+    el.setPointerCapture(e.pointerId);
+  };
+  const move = e => {
     if (!drag || drag.id !== e.pointerId) return;
-    if (!drag.live) { if (Math.abs(e.clientX - drag.x0) < 5) return; drag.live = moved = true; vel = 0; box.classList.add('drag'); }
+    if (!drag.live) {
+      const dx = Math.abs(e.clientX - drag.x0), dy = drag.title && e.pointerType === 'mouse' ? Math.abs(e.clientY - drag.y0) : 0; // 터치의 세로 끌기는 페이지 스크롤로 둠
+      if (Math.max(dx, dy) < 5) return;
+      drag.vert = dy > dx; axis = drag.vert ? 'drag' : 'x';
+      drag.live = moved = true; vel = 0; box.classList.add('drag');
+    }
+    if (drag.vert) { // 제목이 손을 그대로 따라감. 아래로 = 다음 곡(다음 곡이 위에서 내려옴)
+      const d = (e.clientY - drag.y) / nameGap() * STEP; drag.y = e.clientY;
+      drag.add += d; drag.log.push([performance.now(), d]); return;
+    }
     // 화면에서 움직인 거리 → 링 각도. 옆쪽은 눌려 보이므로 같은 거리라도 더 돎
     const s = ((e.clientX + drag.x) / 2 - drag.cx) / drag.R;
     const d = -drag.dir * (e.clientX - drag.x) / drag.R / Math.max(Math.sqrt(Math.max(1 - s * s, 0)), .45);
     drag.add += d; drag.log.push([performance.now(), d]);
     drag.x = e.clientX;
-  });
+  };
   const end = e => {
     if (!drag || drag.id !== e.pointerId) return;
     if (drag.live) {
       pos += drag.add / STEP; rot += drag.add;
       const t = performance.now() - 100;      // 놓기 직전 0.1초의 손 속도만 이어받음(멈췄다 놓으면 0)
       vel = Math.max(-14, Math.min(14, drag.log.reduce((a, [w, d]) => w > t ? a + d : a, 0) / STEP / .1));
-      goTo(Math.round(pos + vel * .22)); // 세게 튕기면 여러 곡을 넘어감
+      goTo(Math.round(pos + vel * (drag.vert ? .08 : .22)), axis); // 세게 튕기면 여러 곡을 넘어감
       speed = 0;
     }
     drag = null; box.classList.remove('drag');
   };
-  for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) grab.addEventListener(n, end);
+  for (const el of [grab, tgrab]) {
+    el.addEventListener('pointerdown', down); el.addEventListener('pointermove', move);
+    for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) el.addEventListener(n, end);
+  }
+  // 제목·헤일로에서 휠: 한 칸에 한 곡, 아래로 = 다음 곡(번호가 커짐, 12/27 사용자 확정). 잘게 들어오는 터치패드는 40px 모일 때마다, 최대 20ms에 한 곡
+  let wAcc = 0, wAt = 0, wGo = 0;
+  for (const el of [grab, tgrab]) el.addEventListener('wheel', e => {
+    if (e.ctrlKey || !e.deltaY) return; // Ctrl+휠은 확대·축소
+    e.preventDefault(); if (drag) return;
+    const now = performance.now(), dy = e.deltaY * (e.deltaMode ? 33 : 1);
+    if (now - wAt > 200 || dy * wAcc < 0) wAcc = 0;
+    wAt = now; wAcc += dy;
+    if (Math.abs(wAcc) < 40 || now - wGo < 20) return;
+    wGo = now; wAcc = 0; goTo(target + Math.sign(dy), 'y');
+  }, { passive: false });
   grab.addEventListener('click', () => { if (moved) { moved = false; return; } toggle(); });
   grab.addEventListener('keydown', e => {
     if (e.key === 'ArrowLeft') goTo(target - 1); else if (e.key === 'ArrowRight') goTo(target + 1); else return;
@@ -380,10 +407,12 @@ function init(box, opt) {
   const slots = [-1, 0, 1].map(() => names.appendChild(document.createElement('span')));
   function drawNames() { // 곡 이름은 링 아래에서 좌우로 이동(사용자 선택). 멈추면 지금 곡만 보임
     const w = cv.clientWidth, h = cv.clientHeight, fs = parseFloat(getComputedStyle(slots[0]).fontSize), c = Math.round(pos);
+    const mid = (h / 2 + (RY + BH / 2) * w * RX + h + 27) / 2 + .5; // 헤일로 아래 끝과 버튼 그림 위 끝(캔버스 아래 27px)의 한가운데. .5 = 글꼴이 위로 치우친 만큼
     slots.forEach((s, k) => {
       const i = c + k - 1, name = err && i === target ? ERR : TRACKS[songAt(i)]; if (s.textContent !== name) s.textContent = name; // 못 불러오면 곡 이름 자리에 알림
       s.style.opacity = Math.pow(Math.max(0, 1 - Math.abs(i - pos)), 1.4).toFixed(3);
-      s.style.transform = `translate(${(w / 2 + (i - pos) * w * .4).toFixed(2)}px,${(h / 2 + (RY + BH / 2) * w * RX + fs * .95 + 11).toFixed(2)}px) translate(-50%,-50%)`;
+      const o = i - pos, ox = axis === 'x' ? o * w * .4 : 0, oy = axis === 'x' ? 0 : (axis === 'y' ? o : -o) * fs * 1.45;
+      s.style.transform = `translate(${(w / 2 + ox).toFixed(2)}px,${(mid + oy).toFixed(2)}px) translate(-50%,-50%) scale(${Math.min(1, (w + 64) / (s.offsetWidth || 1)).toFixed(3)})`; // 번호까지 붙어 너무 긴 제목(8번)은 화면 밖으로 나가지 않게 줄임
     });
   }
   // 테마 색: html[data-tone]을 따라감. 바꿀 때는 0.7초 뒤부터 1.6초에 걸쳐 서서히(머리말 배경 전환과 같은 박자)
@@ -403,7 +432,7 @@ function init(box, opt) {
       const d = drag.add; drag.add = 0; rot += d; pos += d / STEP; speed = 0;
     } else {
       // 놓으면 가던 속도를 이어받아 고른 트랙이 정면에 오도록 멈춤(임계 감쇠). 링도 같은 만큼 돎
-      const W = 7, x = pos - target, b = vel + W * x, k = Math.exp(-W * dt), nx = (x + b * dt) * k;
+      const W = { x: 7, drag: 36, y: 60 }[axis], x = pos - target, b = vel + W * x, k = Math.exp(-W * dt), nx = (x + b * dt) * k;
       vel = (vel - W * b * dt) * k;
       rot += (nx - x) * STEP; pos = target + nx;
       if (Math.abs(nx) < .0005 && Math.abs(vel) < .005) { pos = target; vel = 0; }
@@ -437,7 +466,7 @@ function init(box, opt) {
   // 페이지를 떠날 때 브라우저가 멈춘 것은 사용자가 멈춘 것으로 치지 않음. 뒤로 가기로 돌아오면 이어서
   addEventListener('pagehide', () => { leaving = true; });
   addEventListener('pageshow', e => { leaving = false; if (e.persisted && on) bgm.start(); });
-  box.haloLP = () => ({ on, resume, shuffle, vol, order, target, held, track, speed, glowMul, mix }); // 확인용
+  box.haloLP = () => ({ on, resume, shuffle, vol, order, target, held, track, pos, axis, speed, glowMul, mix }); // 확인용
 }
 return { init, playing: () => playing() };
 })();
