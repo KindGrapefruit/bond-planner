@@ -79,7 +79,13 @@ button.go:disabled{opacity:.6;cursor:wait}
 .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px;align-items:start}
 @media(max-width:900px){.cols{grid-template-columns:minmax(0,1fr)}}
-#q{width:100%}
+/* 12/26(사용자 요청): 정렬 버튼(등록순·이름순)은 선물 기준 버튼(.lvsel)과 같은 알약 모양으로 오른쪽 끝에, 검색창은 남는 폭을 채움 */
+.qrow{display:flex;gap:8px;align-items:center}
+#q{flex:1 1 0;min-width:0;text-overflow:ellipsis}#q::placeholder{text-overflow:ellipsis}
+.sortsel{display:inline-flex;flex:none}
+.sortsel button{min-height:34px;padding:2px 12px;font:600 14px "Noto Sans KR",sans-serif;white-space:nowrap}
+.sortsel button:first-child{border-radius:99px 0 0 99px}.sortsel button:last-child{border-radius:0 99px 99px 0;margin-left:-1.5px}
+.sortsel button[aria-pressed=true]{background:var(--blue);border-color:var(--blue);color:#fff}
 #hits{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
 #hits button{min-height:38px;padding:4px 10px;font-size:15px}
 #hits button.fam{border-color:var(--blue);color:var(--blue-d)}
@@ -92,7 +98,7 @@ button.go:disabled{opacity:.6;cursor:wait}
 .stu .f{display:flex;flex-wrap:wrap;gap:8px;grid-column:1/-1}
 .stu .f label{display:grid;gap:2px;font-size:13px;color:var(--soft)}
 .stu .f input{width:84px}.stu .f select{width:160px}
-/* 빼기: 성급 알약(높이 42)과 같은 높이·같은 줄 가운데, 테두리를 진하게 */
+/* 삭제(12/26 전 이름: 빼기): 성급 알약(높이 42)과 같은 높이·같은 줄 가운데, 테두리를 진하게 */
 .stu .x{align-self:center;min-height:42px;padding:0 11px;border-radius:99px;border:1.5px solid light-dark(#9aaec7,#4a6587);background:var(--field);color:var(--ink);font-size:15px;font-weight:500}
 .stu .x:hover{border-color:var(--pink);color:var(--pink)}
 .stu .who{display:flex;gap:10px;align-items:center}
@@ -119,12 +125,20 @@ button.go:disabled{opacity:.6;cursor:wait}
 .stu .pr:hover{border-color:var(--blue);color:var(--blue-d)}
 .stu .pr[aria-pressed=true]{background:var(--blue);border-color:var(--blue);color:#fff;box-shadow:0 0 0 3px light-dark(#cfe6ff,#123f70)}
 .stu.pri{border-color:var(--blue);box-shadow:inset 4px 0 0 var(--blue)}
+/* 12/26(사용자 요청): 보류 = 목록에는 남기고 계산에서만 제외. 우선(테마색)과 대조되게 붉은 테두리, 초상화·별은 모노톤 */
+.stu{--hold:#ff7a8a} /* 코랄 핑크(사용자가 시안 8색 중 선택) */
+.stu .hd{grid-area:hd;align-self:center;min-height:38px;padding:0;border-radius:99px;border:1.5px solid light-dark(#9aaec7,#4a6587);background:var(--field);color:var(--soft);font-size:14.5px;font-weight:700;transition:background .15s,box-shadow .15s}
+.stu .hd:hover{border-color:var(--hold);color:var(--hold)}
+.stu .hd[aria-pressed=true]{background:var(--hold);border-color:var(--hold);color:#fff;box-shadow:0 0 0 3px light-dark(#ffe1e5,#5c1f26)}
+.stu.hold{border-color:var(--hold);box-shadow:inset 4px 0 0 var(--hold)}
+.stu.hold .pf,.stu.hold .stars img{filter:grayscale(1)}
+.stu.hold b{color:var(--soft)}
 .rc.pri{border-color:var(--blue)}
 .tag{font-size:12px;font-weight:700;background:var(--blue);color:#fff;border-radius:99px;padding:1px 8px}
-/* 학생 한 줄 행(12/19 사용자 요청, B안): [초상화·이름 | 성급 | 스탯 | 현재 랭크 | 우선 | 빼기].
+/* 학생 한 줄 행(12/19 사용자 요청, B안): [초상화·이름 | 성급 | 스탯 | 현재 랭크 | 우선 | 보류 | 삭제].
    학생이 많으면 세로 스크롤이 너무 길어져서, 2줄 카드(약 185px)를 한 줄(약 60px)로 줄임. 칸 이름은 목록 위 .bhd에 한 번만 보여 주고
    각 칸의 label 글자는 숨김(font-size:0, 스크린 리더는 그대로 읽음). .bhd와 열 폭이 같아야 하므로 이름 칸 외에는 고정 폭 */
-.stu,.bhd{grid-template-columns:minmax(0,1fr) 126px 100px 60px 52px 52px;grid-template-areas:"who sp fl rk pr x";gap:6px}
+.stu,.bhd{grid-template-columns:minmax(0,1fr) 126px 100px 60px 46px 46px 28px;grid-template-areas:"who sp fl rk pr hd x";gap:6px}
 .stu{padding:6px 10px;margin-top:6px}
 .stu .who{grid-area:who;gap:8px}.stu .sp{grid-area:sp}.stu .fl{grid-area:fl}.stu .rk{grid-area:rk;grid-column:auto}.stu .pr{grid-area:pr}.stu .x{grid-area:x}
 .stu .pf{width:36px;height:36px}
@@ -132,15 +146,25 @@ button.go:disabled{opacity:.6;cursor:wait}
 .stu .fl{font-size:0}
 .stu .fl select,.stu .fl input{font-size:15px;min-height:38px}
 .stu .stars{min-height:38px}.stu .stars button{min-height:32px;min-width:21px}.stu .stars svg{width:19px;height:19px}
-.stu .pr,.stu .x{min-height:38px;padding:0;font-size:14.5px}
+/* 12/26(사용자 선택 시안 6-A): 우선·보류는 낮은 알약(46×28), 삭제는 28px 원형 ×. 보이는 크기는 작아도 누르는 영역은 ::after로 위아래까지 넓힘 */
+.stu .pr,.stu .hd,.stu .x{position:relative;height:28px;min-height:28px;padding:0;border-radius:99px;border-color:light-dark(#c3d3e6,#4a6587);color:light-dark(#56708f,#a9bdd6);font-size:13px;font-weight:600;line-height:1;white-space:nowrap}
+.stu .pr::after,.stu .hd::after,.stu .x::after{content:"";position:absolute;inset:-9px -3px}
+.stu .x::after{right:-10px}
+.stu .x svg{width:12px;height:12px;display:block;margin:auto;stroke:currentColor;stroke-width:2;stroke-linecap:round;fill:none}
+.stu .pr:hover{border-color:var(--blue);color:var(--blue-d)}.stu .hd:hover{border-color:var(--hold);color:#e0506a}.stu .x:hover{border-color:var(--pink);color:var(--pink)}
+.stu .pr[aria-pressed=true]{border-color:var(--blue);color:#fff}.stu .hd[aria-pressed=true]{border-color:var(--hold);color:#fff}
 .bhd{display:grid;padding:10px 11.5px 0;font-size:12.5px;color:var(--soft)}
 .bhd[hidden]{display:none}
-/* 학생 칸이 좁을 때(560px 미만: 휴대폰, 창이 좁아 이름 칸이 110px도 안 남을 때): 2줄 [이름 | 우선 | 빼기] / [성급 | 스탯 | 랭크], 칸 이름은 각 칸 위에 다시 표시.
+/* 학생 칸이 좁을 때(580px 미만(12/26 보류 버튼을 넣으며 560 → 580): 휴대폰, 창이 좁아 이름 칸이 110px도 안 남을 때): 2줄 [이름 | 우선 | 보류 | 삭제] / [성급 | 스탯 | 랭크], 칸 이름은 각 칸 위에 다시 표시.
    화면 폭이 아니라 학생 칸 폭 기준(container query) — 2단 배치에서는 창이 900~1150px여도 학생 칸이 좁기 때문 */
 .cols>section:first-child{container:stu / inline-size}
-@container stu (max-width:560px){
-  .stu{grid-template-columns:126px minmax(0,1fr) 52px 52px;grid-template-areas:"who who pr x" "sp fl fl rk";align-items:end}
-  .stu .who,.stu .pr,.stu .x{align-self:center}
+@container stu (max-width:580px){
+  /* 12/26: 버튼이 3개가 되어 두 줄의 칸 폭이 안 맞음(360px에서 넘침) → grid 대신 flex 두 줄 */
+  .stu{display:flex;flex-wrap:wrap;align-items:end}
+  .stu .who{flex:0 0 calc(100% - 138px);min-width:0}
+  .stu .pr,.stu .hd{order:1;flex:0 0 46px}.stu .x{order:1;flex:0 0 28px}
+  .stu .sp{order:2;flex:0 0 126px}.stu .fl{order:2;flex:1 1 0;min-width:0}.stu .rk{flex:0 0 60px}
+  .stu .who,.stu .pr,.stu .hd,.stu .x{align-self:center}
   .stu .fl{font-size:12px}
   .bhd{display:none}
 }
@@ -360,7 +384,8 @@ header::before{content:"";position:absolute;inset:0;background:var(--tri-hd,none
   <div class="cols">
     <section>
       <h2>학생 <small id="stuCount"></small></h2>
-      <input id="q" type="search" placeholder="학생 이름 검색 (예: 히나, 수영복)" autocomplete="off" aria-label="학생 검색">
+      <div class="qrow"><input id="q" type="search" placeholder="학생 이름 검색 (예: 히나, 수영복)" autocomplete="off" aria-label="학생 검색">
+        <span class="sortsel" role="group" aria-label="학생 목록 정렬"><button type="button" data-sort="add" aria-pressed="true" title="나중에 추가한 학생이 위로">등록순</button><button type="button" data-sort="name" aria-pressed="false" title="이름 가나다순">이름순</button></span></div>
       <div id="hits"></div>
       <div class="bhd" id="stuHd" aria-hidden="true" hidden><span>학생</span><span>성급</span><span>스탯</span><span>현재 랭크</span></div>
       <div id="stus"></div>
@@ -664,7 +689,7 @@ function renderHits() {
 // 12/20(사용자 요청): 새 학생은 목록 맨 위에 추가(먼저 추가한 학생이 아래로). 검색창 바로 아래라 추가 이펙트(stuFx)가 늘 보임. 예전엔 push(맨 아래). 추가했으면 true
 function addStu(n) {
   if (state.stus.some(s => s.n === n)) return false;
-  // 12/22(사용자 요청): 빼기로 뺀 학생은 state.past에 성급·랭크·스탯이 남아 있어, 다시 추가하면 그 값으로 복원('우선'은 복원 안 함)
+  // 12/22(사용자 요청): 삭제한 학생은 state.past에 성급·랭크·스탯이 남아 있어, 다시 추가하면 그 값으로 복원('우선'·'보류'는 복원 안 함)
   const p = (state.past || {})[n], ok = statsOf(byName.get(n));
   state.stus.unshift(p ? { n, stars: p.stars, rank: p.rank, stat: ok.includes(p.stat) ? p.stat : ok[0] } : { n, stars: 5, rank: 1, stat: ok[0] });
   if (p) delete state.past[n];
@@ -716,23 +741,34 @@ function starPicker(i, v) {
   const b = k => `<button type="button" role="radio" aria-checked="${k === v}" aria-label="${STAR_TEXT[k]}" data-star="${k}" class="${k === 5 ? 'blue ' : ''}${k <= v ? 'on' : ''}" tabindex="${k === v ? 0 : -1}"><img src="images/${k === 5 ? 'star_blue' : 'star'}.png" alt=""></button>`; // 12/19: SVG 별 → 인게임 별 아이콘(Fandom 위키 File:Star Icon.png·Star 2 Icon.png)
   return `<span class="stars" role="radiogroup" aria-label="성급" data-i="${i}">${[1, 2, 3, 4, 5].map(b).join('')}</span>`;
 }
+// 12/26(사용자 요청): 목록 정렬. state.sort 'name' = 이름순, 그 외 = 등록순(새 학생이 위).
+//   저장된 배열(state.stus)은 항상 등록순으로 두고 보이는 순서만 바꿈 → data-i는 화면 위치가 아니라 배열 번호. 계산 입력 순서도 그대로라 정렬을 바꿔도 배분은 같음
+function sortedIdx(list) {
+  const ix = list.map((s, i) => i);
+  return state.sort === 'name' ? ix.sort((a, b) => list[a].n.localeCompare(list[b].n, 'ko')) : ix;
+}
 function renderStus() {
+  document.querySelectorAll('.sortsel [data-sort]').forEach(b => b.setAttribute('aria-pressed', (b.dataset.sort === 'name') === (state.sort === 'name')));
   $('stuCount').textContent = state.stus.length ? `${state.stus.length}명` : '';
   $('stuHd').hidden = !state.stus.length; // 칸 이름 줄(학생 한 줄 행)
   if (!state.stus.length) { $('stus').innerHTML = '<div class="empty">위에서 학생을 검색해 추가하세요. 같은 학생의 이격(수영복 등)도 따로 추가할 수 있습니다.</div>'; return; }
-  $('stus').innerHTML = state.stus.map((s, i) => {
-    const c = byName.get(s.n);
+  $('stus').innerHTML = sortedIdx(state.stus).map(i => {
+    const s = state.stus[i], c = byName.get(s.n);
     const cap = CAP[s.stars];
-    return `<div class="stu${s.pri ? ' pri' : ''}" data-i="${i}">
+    return `<div class="stu${s.hold ? ' hold' : s.pri ? ' pri' : ''}" data-i="${i}">
       <div class="who">${pf(c)}<div><b>${esc(s.n)}</b><div class="meta">${STAT_NAME[s.stat]} +${maxGain(s)}까지 가능</div></div></div>
       <div class="sp">${starPicker(i, s.stars)}</div>
       <button class="pr" data-pri="${i}" aria-pressed="${!!s.pri}" aria-label="${esc(s.n)} 우선" title="켜면 이 학생을 랭크 50까지 먼저 채웁니다">우선</button>
-      <button class="x" data-del="${i}" aria-label="${esc(s.n)} 빼기">빼기</button>
+      <button class="hd" data-hold="${i}" aria-pressed="${!!s.hold}" aria-label="${esc(s.n)} 보류" title="켜면 목록에는 남기고 계산에서만 제외합니다">보류</button>
+      <button class="x" data-del="${i}" aria-label="${esc(s.n)} 삭제" title="목록에서 삭제합니다"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2 2l8 8M10 2l-8 8"/></svg></button>
       <label class="fl">스탯<select id="sa-${i}" data-k="stat">${statsOf(c).map(k => `<option value="${k}" ${k === s.stat ? 'selected' : ''}>${STAT_NAME[k]}</option>`).join('')}</select></label>
       <label class="fl rk">현재 랭크<input id="rk-${i}" data-k="rank" type="number" min="1" max="${cap}" inputmode="numeric" value="${s.rank}"></label>
     </div>`;
   }).join('');
 }
+
+// 12/26: 계산 대상 학생(보류 제외). 계산 입력·결과 사본·선호 칩이 모두 이 목록을 써야 순서가 맞음
+const activeStus = () => state.stus.filter(s => !s.hold);
 
 // ---------- 선물 ----------
 function giftList() {
@@ -753,7 +789,7 @@ function isBest() { return state.minLv === 4; }
 function minLv() { return state.minLv === 3 || isBest() ? 3 : 2; }
 function giftCell(g) {
   // 12/20: 배정 기준 미만(찡긋 이상일 때 일반 선물 +40)은 칩을 숨김(처음엔 흐리게 했다가 사용자 요청으로 숨김)
-  let likes = state.stus.map(s => byName.get(s.n)).filter(c => prefOf(c, g) > g.base && (g.kind !== 'sr' || level(g, prefOf(c, g)) >= minLv()));
+  let likes = activeStus().map(s => byName.get(s.n)).filter(c => prefOf(c, g) > g.base && (g.kind !== 'sr' || level(g, prefOf(c, g)) >= minLv()));
   // 12/22 최고 효율: 목록 최고값 학생의 칩만 남김(계산에서도 그 학생들에게만 줌)
   if (isBest() && likes.length) { const top = Math.max(...likes.map(c => prefOf(c, g))); likes = likes.filter(c => prefOf(c, g) === top); }
   const ov = likes.length >= 2;
@@ -797,7 +833,7 @@ function updateSum() {
 
 // ---------- 계산 ----------
 function buildInput() {
-  const students = state.stus.map(s => {
+  const students = activeStus().map(s => {
     const c = byName.get(s.n);
     return { rank: Math.min(50, Math.max(1, +s.rank || 1)), xp: 0, cap: Math.min(50, CAP[s.stars]), gain: B.expandGains(c.st[s.stat]), w: W_OF(s.stat), pri: !!s.pri, sr: c.sr, ssr: c.ssr };
   });
@@ -816,12 +852,13 @@ function countUp(i, runs) {
 }
 function run() {
   if (!state.stus.length) { $('status').textContent = '학생을 먼저 추가하세요.'; seErr(); return; }
+  if (!activeStus().length) { $('status').textContent = '모든 학생이 보류 상태입니다. 한 명 이상 보류를 해제하세요.'; seErr(); return; }
   const input = buildInput();
   // 12/20 버그 수정: 선물이 0개면 solver 선물 종류 목록이 비어(G=0) types[0]에서 오류 → 워커·inline 둘 다 실패해 "계산 중…"으로 멈춰 있었음
   const iv = input.inv;
   if (![...iv.sr, ...iv.ssr, iv.bq120, iv.bq240, iv.box].some(n => n > 0)) { $('status').textContent = '보유 선물 수량을 먼저 입력하세요.'; seErr(); return; }
   const runs = RUNS, opts = { ms: 600 }; // 랭크를 못 올리는 선물은 항상 남김(solver)
-  const snap = { stus: JSON.parse(JSON.stringify(state.stus)) };
+  const snap = { stus: JSON.parse(JSON.stringify(activeStus())) };
   $('run').disabled = true; $('status').textContent = '계산 중…';
   // 12/20: 결과는 전환 이펙트가 화면을 덮은 사이에 그리고 바로 이동(덮지 못하면 예전처럼 부드럽게 스크롤)
   // 12/23(사용자 요청): 계산이 끝나면 효과음(스캔 시작과 같은 소리). 전환 이펙트와 동시에 재생, 소리가 막혀도 결과는 그대로 표시
@@ -878,7 +915,8 @@ function render() {
   const gk = g => g.kind === 'sr' || g.kind === 'ssr' ? g.kind + g.idx : g.kind; // 이미지 파일 키
   const ic = (g, name) => img(gk(g), name, 'ico');
   // 12/20(사용자 요청): 결과 카드는 학생 목록 순서(새 학생이 위) 그대로, 단 '우선' 켠 학생을 맨 앞으로(같은 묶음 안은 목록 순서 유지). 겹침 표 열은 목록 순서
-  const order = res.students.map((r, i) => i).sort((a, b) => !!R.stus[b].pri - !!R.stus[a].pri);
+  const byList = sortedIdx(R.stus); // 12/26: 결과도 학생 목록의 정렬(등록순·이름순)을 따름
+  const order = byList.slice().sort((a, b) => !!R.stus[b].pri - !!R.stus[a].pri);
   const cards = order.map(i => {
     const r = res.students[i], s = R.stus[i], c = byName.get(s.n);
     // 12/20(사용자 요청): 게이지는 랭크 1~상한(최대 50) 절대 기준. 예전엔 현재 랭크가 0%라 다음 회차에 랭크를 고쳐 넣으면 처음부터 다시 시작했음
@@ -893,14 +931,14 @@ function render() {
   // (선택 상자 합성 안내는 12/19 사용자 요청으로 제거)
   // (남는 선물 안내는 사용자 요청으로 제거)
   // 겹침 표: 선택한 학생 중 2명 이상이 기본보다 좋아하는 보유 선물
-  const cs = R.stus.map(s => byName.get(s.n));
+  const cs = byList.map(i => byName.get(R.stus[i].n));
   const rows = [...GL.ssr, ...GL.sr].filter(g => (state.inv[g.key] || 0) > 0 && cs.filter(c => prefOf(c, g) > g.base).length >= 2);
   const given = (g, i) => (res.students[i].gifts.find(x => x.kind === g.kind && x.idx === g.i) || {}).n || 0;
   // 겹침 표는 기본으로 접어 두고, 상세/요약 버튼으로 펼침·접기 (state.ovOpen)
   const table = rows.length ? `<div class="ovhd"><h3 class="sub">선호가 겹치는 선물은 이렇게 나눴습니다 <small class="small">${rows.length}종</small></h3>
     <button id="ovToggle" class="fold" type="button" aria-expanded="${!!state.ovOpen}" aria-controls="ovBody">${state.ovOpen ? '접기' : '상세'}</button></div>
     <div id="ovBody" ${state.ovOpen ? '' : 'hidden'}><div class="scroll"><table><thead><tr><th>선물 (보유)</th>${cs.map(c => `<th>${esc(c.s)}</th>`).join('')}</tr></thead><tbody>
-    ${rows.map(g => `<tr><td>${img(g.key, g.name, 'ico')}${esc(g.name)} (${state.inv[g.key]})</td>${cs.map((c, i) => { const n = given(g, i), v = prefOf(c, g); return `<td class="${n ? 'got' : ''}">+${v}${n ? ` <span class="x">×${n}</span>` : ''}</td>`; }).join('')}</tr>`).join('')}
+    ${rows.map(g => `<tr><td>${img(g.key, g.name, 'ico')}${esc(g.name)} (${state.inv[g.key]})</td>${cs.map((c, i) => { const n = given(g, byList[i]), v = prefOf(c, g); return `<td class="${n ? 'got' : ''}">+${v}${n ? ` <span class="x">×${n}</span>` : ''}</td>`; }).join('')}</tr>`).join('')}
     </tbody></table></div><p class="small">칸의 숫자는 그 학생이 받을 때의 XP, 노란 칸의 ×n은 실제로 준 개수입니다.</p></div>` : '';
   $('result').innerHTML = `<div class="res">${cards}</div>${table}`;
   const ot = $('ovToggle');
@@ -926,7 +964,9 @@ $('stus').addEventListener('click', e => {
   const st = e.target.closest('[data-star]');
   if (st) { setStars(+st.parentNode.dataset.i, +st.dataset.star); return; }
   const pr = e.target.closest('[data-pri]');
-  if (pr) { const s = state.stus[+pr.dataset.pri]; s.pri = !s.pri; renderStus(); save(); hot(); const el = document.querySelector(`[data-pri="${pr.dataset.pri}"]`); if (el) el.focus(); return; }
+  if (pr) { const s = state.stus[+pr.dataset.pri]; s.pri = !s.pri; if (s.pri && s.hold) { s.hold = false; delete s.wasPri; renderGifts(); } renderStus(); save(); hot(); const el = document.querySelector(`[data-pri="${pr.dataset.pri}"]`); if (el) el.focus(); return; }
+  const hd = e.target.closest('[data-hold]'); // 12/26: 보류. 우선과 함께 켜지지 않음(나중에 누른 쪽만 켜짐). 보류 전에 우선이었으면 wasPri에 기억했다가 보류를 풀 때 우선으로 되돌림(사용자 요청)
+  if (hd) { const s = state.stus[+hd.dataset.hold]; s.hold = !s.hold; if (s.hold) { s.wasPri = !!s.pri; s.pri = false; } else { s.pri = !!s.wasPri; delete s.wasPri; } renderStus(); renderGifts(); save(); hot(); const el = document.querySelector(`[data-hold="${hd.dataset.hold}"]`); if (el) el.focus(); return; }
   const b = e.target.closest('[data-del]'); if (!b) return;
   const [x] = state.stus.splice(+b.dataset.del, 1); // 12/22: 뺀 학생의 값은 state.past에 보관(addStu가 복원, 저장값 지우기 때 함께 지워짐)
   if (x) (state.past || (state.past = {}))[x.n] = { stars: x.stars, rank: x.rank, stat: x.stat };
@@ -945,8 +985,8 @@ $('stus').addEventListener('focusin', e => { if (e.target.dataset.k === 'rank') 
 $('stus').addEventListener('keydown', e => {
   const cur = e.target, k = cur.dataset.k; if (!k || e.isComposing || e.altKey) return;
   const card = cur.closest('.stu'); if (!card) return;
-  const i = +card.dataset.i, n = state.stus.length, col = k === 'stat' ? 0 : 1;
-  let ti = i, tc = col;
+  const ord = sortedIdx(state.stus), i = +card.dataset.i, n = ord.length, col = k === 'stat' ? 0 : 1;
+  let ti = ord.indexOf(i), tc = col; // ti = 화면에서의 줄 번호
   if (e.key === 'ArrowRight' || (e.key === 'Enter' && !e.shiftKey)) { tc++; if (tc > 1) { tc = 0; ti++; } }
   else if (e.key === 'ArrowLeft' || (e.key === 'Enter' && e.shiftKey)) { tc--; if (tc < 0) { tc = 1; ti--; } }
   else if (e.key === 'ArrowDown') ti++;
@@ -958,7 +998,7 @@ $('stus').addEventListener('keydown', e => {
   if (k === 'stat') s.stat = cur.value;
   else s.rank = Math.min(CAP[s.stars], Math.max(1, parseInt(cur.value) || 1));
   renderStus(); save(); hot();
-  const next = document.getElementById((tc ? 'rk-' : 'sa-') + ti);
+  const next = document.getElementById((tc ? 'rk-' : 'sa-') + ord[ti]);
   if (next) { next.focus(); next.scrollIntoView({ block: 'nearest' }); }
 });
 $('stus').addEventListener('change', e => {
@@ -1019,12 +1059,13 @@ function confirmButton(b, label, onConfirm) {
   });
 }
 confirmButton($('clear'), '수량 모두 지우기', () => { state.inv = {}; renderGifts(); save(); hot(); });
-// 저장값 지우기: 이 브라우저 localStorage에 남긴 입력(학생·성급·랭크·스탯·우선·선물 수량·접기 상태)을 지우고 처음 상태로
+// 저장값 지우기: 이 브라우저 localStorage에 남긴 입력(학생·성급·랭크·스탯·우선·보류·선물 수량·접기 상태)을 지우고 처음 상태로
 confirmButton($('reset'), '저장값 지우기', () => {
   try { localStorage.removeItem(STORE); } catch (e) {}
   state = { stus: [], inv: {}, keep: true, filter: 'all', result: null };
   $('q').value = ''; refreshAll();
 });
+document.querySelector('.sortsel').addEventListener('click', e => { const b = e.target.closest('[data-sort]'); if (!b) return; state.sort = b.dataset.sort; renderStus(); render(); save(); hot(); });
 $('fold').addEventListener('click', () => { state.fold = !state.fold; renderGifts(); save(); hot(); });
 document.querySelector('.lvsel').addEventListener('click', e => { const b = e.target.closest('[data-lv]'); if (!b) return; state.minLv = +b.dataset.lv; renderGifts(); save(); hot(); });
 $('run').addEventListener('click', run);
