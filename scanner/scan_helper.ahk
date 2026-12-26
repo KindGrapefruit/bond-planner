@@ -21,6 +21,7 @@
 ;       ② 16:9 끌기 위치를 아이템 위(가로 2/3)에서 목록 오른쪽 여백(가로 0.963)으로 → 끌기가 클릭으로 처리돼도 눌릴 아이템이 없음. 여백에서 안 움직이면 예전 위치로 한 번 더
 ; v0.10: v0.9 시험(16:9) — 끌기 2번 만에 끝남. 오른쪽 여백(0.963)은 스크롤 막대의 눌림 영역이라 목록이 아니라 막대가 끌림
 ;       (막대 중심이 커서를 놓은 높이로 약 4.5행 점프 → 두 번째 끌기는 같은 높이라 안 움직임 → 끝으로 판단). → 막대가 없는 왼쪽 여백(0.533)으로
+; v0.36: 선물도 필터를 맞춘 뒤 휠로 맨 위로 올리던 단계를 뺌(사용자 확인 12-27: 필터를 초기화하고 다시 체크하면 목록이 맨 위로 감). 필터를 못 맞추는 화면 비율에서만 휠로 올림.
 ; v0.35: 띠 문구를 웹에서 바꿀 수 있게(사용자 목표: exe를 다시 받을 일 최소화). 문구마다 이름표를 붙이고, 스캐너 창 제목에 그 이름표의 글이 실려 오면 바꿔 띄움(WebRead). 안 오면 지금 문구 그대로
 ; v0.34: 띠의 "N명 넘김" → "N명 확인"(사용자 요청). 스캐너가 읽은 뒤에만 오르는 숫자라 뜻도 맞음. 동작은 그대로
 ; v0.33: 학생 스캔 때 띠의 "N명 넘김"을 5명마다 → 1명마다(사용자 요청). 띠를 그리는 동안 다음 학생으로 넘기기가 늦어지지 않게, 키를 누른 뒤 게임이 넘어가는 사이에 그림
@@ -62,7 +63,7 @@
 ; v0.11: 캡처 대기 3.5초 고정 → "리스트가 마지막으로 바뀐 뒤 1.5초"(WaitCapture). 웹 v0.7이 0.2초마다 확인해 멈춘 뒤 최대 0.8초에 캡처(실측)하므로 줄임.
 ;       게임을 켠 뒤 첫 스캔처럼 칸이 늦게 그려지면 그때부터 다시 1.5초를 기다림
 ;@Ahk2Exe-SetDescription BlueArchive 스캔 보조 프로그램
-;@Ahk2Exe-SetVersion 0.35.0.0
+;@Ahk2Exe-SetVersion 0.36.0.0
 ;@Ahk2Exe-AddResource *10 images\band\arona_start.png, ARONA_START
 ;@Ahk2Exe-AddResource *10 images\band\arona_process1.png, ARONA_PROCESS1
 ;@Ahk2Exe-AddResource *10 images\band\arona_process2.png, ARONA_PROCESS2
@@ -306,15 +307,18 @@ Scan_Run() {
     ; 1) 맨 위로: 휠을 한꺼번에 굴리고, 멈출 때까지 기다렸다가 비교. 안 바뀌면 맨 위
     ;    v0.2: 휠 사이에 0.6초씩 쉬면 웹이 그 화면을 "멈춤"으로 보고 캡처함 → 멈춤 확인만 짧게(0.25초 남짓)
     ;          맨 위에서 휠을 올리면 탄성 스크롤로 살짝 튕김 → 고정 대기 후 비교하면 "바뀜"으로 보여 계속 올렸음
-    Band(Say("목록을 맨 위로 올리고 있어요!", "목록을 맨 위로 이동하는 중입니다."), BandHold(), 0, "", "top")
-    Loop, 30 {
-        before := PanelSig(hwnd)
-        Wheel(hwnd, "WheelUp", TopNotch, 10)
-        If !WaitStable(hwnd, after)
-            Return Stopped()
-        d := SigDiff(before, after)
-        If (d <= SameMax)
-            Break
+    ;    v0.36: 필터를 맞췄으면 이미 맨 위이므로 건너뜀
+    If (!UseFilter || GameRatio(hwnd) = "") {
+        Band(Say("목록을 맨 위로 올리고 있어요!", "목록을 맨 위로 이동하는 중입니다."), BandHold(), 0, "", "top")
+        Loop, 30 {
+            before := PanelSig(hwnd)
+            Wheel(hwnd, "WheelUp", TopNotch, 10)
+            If !WaitStable(hwnd, after)
+                Return Stopped()
+            d := SigDiff(before, after)
+            If (d <= SameMax)
+                Break
+        }
     }
 
     ; 2) 첫 화면 캡처 대기

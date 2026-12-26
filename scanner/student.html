@@ -159,7 +159,7 @@ function acts(list) {   // [글자, 할 일, 주 버튼 여부]
 const HELPER_URL = 'scan_helper.exe', HELPER_PROTO = 'ba-gift-scan://student';
 const HELPER_READY = 'baScan.studentReady';     // '1' = 학생 자동 넘기기를 해 본 적 있음(v0.27 이상이 등록돼 있음). 선물 쪽 표시(baScan.helperReady)는 예전 exe일 수 있어 따로 둠
 // 받은 파일이 원본인지 확인하는 값. exe를 다시 컴파일하면 bond_planner/tools/sync_scanner.ps1이 고침(손으로 고치지 말 것)
-const HELPER_SHA = 'BFC2F6E71C8D3581257ACC3D0D418CDB5E78523C6F132EDC5A089A41255F97F0';
+const HELPER_SHA = '5045F8A5ED1F51D865800474B8FDB5BA97504FC50BA9E9A6A38C5E405788E463';
 const HELPER_INFO = '<details class="hinfo"><summary>파일 확인 · 완전히 지우는 방법</summary>' +
   `<p><b>원본 확인</b>: PowerShell에서 <code>Get-FileHash 파일경로</code>를 실행한 값이 아래와 같으면 ${say2('원본이에요', '원본입니다')}.<br>SHA-256 <code>${HELPER_SHA}</code></p>` +
   '<p><b>지우기</b>: ' + say2('스캔이 끝나면 scan_helper.exe를 지우셔도 괜찮아요. Windows에 등록된 실행 주소까지 지우시려면 명령 프롬프트에서 아래를 실행해 주세요.', '스캔 후에는 scan_helper.exe를 삭제하셔도 됩니다. Windows에 등록된 실행 주소까지 삭제하려면 명령 프롬프트에서 아래를 실행해 주십시오.') + '<br><code>reg delete "HKCU\\Software\\Classes\\ba-gift-scan" /f</code></p></details>';

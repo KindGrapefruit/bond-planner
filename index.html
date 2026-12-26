@@ -1092,7 +1092,7 @@ const NO_GIFT = {
 };
 const OUT_SAY = {
   tip: ['게임에서 선물을 주신 다음 「선물 완료」를 눌러 주세요! 랭크를 올리고, 준 선물은 보유 수량에서 빼 둘게요.', '게임에서 선물을 전달한 뒤 「선물 완료」를 눌러 주십시오. 랭크를 올리고, 전달한 선물을 보유 수량에서 제외합니다.'],
-  fresh: [' 결과가 나온 뒤에 스캔하거나 지운 선물은 수량을 그대로 둘게요!', ' 결과가 나온 뒤 스캔하거나 지운 선물의 수량은 변경하지 않습니다.'],
+  fresh: [' 이 결과가 나온 뒤에 다시 스캔한 선물은 빼지 않을게요. 선물을 더 주실 거라면 「계산」을 다시 눌러 주세요!', ' 이 결과가 나온 뒤 다시 스캔한 선물은 차감하지 않습니다. 선물을 더 주시려면 「계산」을 다시 눌러 주십시오.'],
   overlap: ['여러 학생이 좋아하는 선물은 이렇게 나눴어요!', '선호가 겹치는 선물은 다음과 같이 나눴습니다.']
 };
 function render() {
@@ -1441,6 +1441,8 @@ const GUIDE_SAY = {
     '필터를 「소모품 + 선물」로 변경한 뒤, 맨 위부터 조금씩 멈추면서 내려 주십시오. 끝까지 내리셨다면 「스캔 끝내기」를 눌러 주십시오.'],
   part: ['process1', '아직 못 읽은 줄이 있어요! 왼쪽 창에서 「이어서 스캔」을 누르고 남은 줄을 읽어 주세요.', // 12-26 수동을 덜 읽고 끝냄(스캐너 v0.17)
     '아직 판독하지 못한 줄이 있습니다. 왼쪽 창에서 「이어서 스캔」을 누르고 남은 줄을 읽어 주십시오.'],
+  notop: ['process1', '앗, 목록 맨 위쪽을 못 읽었어요. 목록을 맨 위로 올리고, 왼쪽 창에서 「다시 스캔」을 눌러 주세요!', // 12/27 스캐너 v0.21
+    '목록의 맨 위쪽을 판독하지 못했습니다. 목록을 맨 위로 올린 뒤, 왼쪽 창에서 「다시 스캔」을 눌러 주십시오.'],
   stop: ['process1', '어라? 스캔이 중간에 멈췄어요. 왼쪽 창에서 「다시 스캔」을 눌러 주세요!',
     '스캔이 중간에 중단되었습니다. 왼쪽 창에서 「다시 스캔」을 눌러 주십시오.'],
   review: ['process1', '으음, 헷갈리는 게 있어요. 왼쪽 창에서 확인해 주시겠어요?',
@@ -1558,7 +1560,7 @@ function guideSay(step, now) { // now = 기다리지 않고 바로 표시(look �
   if (!say || !d.open || !d.classList.contains('guide') || d.dataset.step === step && d.querySelector('.tx').textContent) return;
   if (step === 'manual' && d.dataset.step !== 'part') filterShow(); // 「이어서 스캔」이면 다시 보이지 않음
   d.dataset.step = step;
-  if (['nolistA', 'nolistS', 'nolistM', 'stop', 'part', 'review', 'none', 'fail', 'stu_halt', 'stu_nolist', 'stu_small', 'stu_review', 'stu_none', 'stu_nofont'].includes(step)) seErr();
+  if (['nolistA', 'nolistS', 'nolistM', 'stop', 'notop', 'part', 'review', 'none', 'fail', 'stu_halt', 'stu_nolist', 'stu_small', 'stu_review', 'stu_none', 'stu_nofont'].includes(step)) seErr();
   const [face] = say, line = byTone(say[1], say[2]), text = ['right', 'overR'].includes(scanSide) ? line.replace('왼쪽 창', '오른쪽 창') : line, ch = d.querySelector('.ch'), bd = ch.querySelector('.bd'), src = sceneSrc(face);
   if (bd.getAttribute('src') !== src) { // 표정이 바뀔 때 살짝 튐
     bd.src = src; ch.querySelector('.hl').src = sceneSrc(face, 1);

@@ -13,6 +13,7 @@
      자동 = 보조 스크립트 v0.26(관리자 권한은 게임이 관리자 권한일 때만 요청). 웹은 exe를 직접 못 켜므로 exe가 첫 실행 때 등록한 주소(ba-gift-scan://)로 부름. -->
 <!-- v0.11: 결과·단계를 같은 사이트의 플래너에만 보냄(POST_TO, 다른 사이트가 이 페이지를 열어도 수량을 못 받게). 보조 프로그램 SHA-256과 완전히 지우는 방법 안내(HELPER_INFO). -->
 <!-- v0.12: 자동 스캔이 중간에 멈췄을 때(F10·Ctrl+F10·공유 중지) 7초 뒤 "스캔 완료"로 플래너에 보내던 문제 — 마지막 화면의 스크롤 막대가 맨 아래가 아니면 중단으로 보고 확인 화면(cutShort). -->
+<!-- v0.21 (12-27): 자동 스캔이 목록 맨 위를 못 읽었으면 완료로 보지 않고 확인 화면(noTop, 사용자 결정). exe v0.36이 휠로 맨 위로 올리는 단계를 뺐으므로, 목록이 중간에서 시작하면 위쪽 선물이 빠진 채 완료되는 것을 막음. -->
 <!-- v0.20 (12-27): 게임 위 띠의 문구를 웹에서 바꿀 수 있게(BAND_TEXT → 창 제목, exe v0.35). -->
 <!-- v0.19 (12-27): 단계 카드의 설명·상태·경고도 아로나·프라나 말투로 나눔(say2, 사용자 요청). 버튼 이름은 그대로. 플래너 없이 열면 합니다체. -->
 <!-- v0.18 (12-26): 수동을 시작할 때 필터 설정 화면 그림(images/filter.jpg, 사용자 캡처)을 잠깐 보여 줌 — 글자를 안 읽어도 필터를 바꿔야 하는 것을 알게(사용자 요청). 이 창 가운데 + 안내 창(filterShow). 플래너도 같은 그림을 씀. -->
@@ -620,7 +621,7 @@ function addImageFile(file) {
 // ── v0.6: 플래너 연결(단계 안내) ──
 const HELPER_URL = 'scan_helper.exe';         // 보조 프로그램(exe) 받는 주소(이 페이지와 같은 곳). 다른 사이트 주소면 바탕화면에 바로 저장하지 못하고 일반 다운로드가 될 수 있음
 // v0.11: 받은 파일이 원본인지 확인하는 값. exe를 다시 컴파일하면 bond_planner/tools/sync_scanner.ps1이 고침(손으로 고치지 말 것)
-const HELPER_SHA = 'BFC2F6E71C8D3581257ACC3D0D418CDB5E78523C6F132EDC5A089A41255F97F0';
+const HELPER_SHA = '5045F8A5ED1F51D865800474B8FDB5BA97504FC50BA9E9A6A38C5E405788E463';
 const HELPER_INFO = '<details class="hinfo"><summary>파일 확인 · 완전히 지우는 방법</summary>' +
   `<p><b>원본 확인</b>: PowerShell에서 <code>Get-FileHash 파일경로</code>를 실행한 값이 아래와 같으면 ${say2('원본이에요', '원본입니다')}.<br>SHA-256 <code>${HELPER_SHA}</code></p>` +
   '<p><b>지우기</b>: ' + say2('스캔이 끝나면 scan_helper.exe를 지우셔도 괜찮아요. Windows에 등록된 실행 주소까지 지우시려면 명령 프롬프트에서 아래를 실행해 주세요.', '스캔 후에는 scan_helper.exe를 삭제하셔도 됩니다. Windows에 등록된 실행 주소까지 삭제하려면 명령 프롬프트에서 아래를 실행해 주십시오.') + '<br><code>reg delete "HKCU\\Software\\Classes\\ba-gift-scan" /f</code></p></details>';
@@ -632,7 +633,7 @@ const HELPER_READY = 'baScan.helperReady';      // '1' = 자동 스캔을 끝까
 const PLANNER_KEY = /^(sr\d+|ssr\d+|bq120|bq240|box)$/;   // 플래너에 칸이 있는 것(선물 상자 rbox·collab_burger는 없음)
 const FIRST = new URLSearchParams(location.search).has('first');   // 12-23 시험용: 플래너를 ?first=1로 열면 항상 처음 쓰는 사람처럼 저장 화면부터 보임
 const helperReady = () => { if (FIRST) return false; try { return localStorage.getItem(HELPER_READY) === '1'; } catch (e) { return false; } };
-let wizFixed = {}, wizAck = null, wizCut = false, wizHalt = false;   // v0.12 wizCut: 자동 스캔이 목록 끝까지 못 감, wizHalt: 그중 사용자가 끝내기를 누른 것이 아님
+let wizFixed = {}, wizAck = null, wizCut = false, wizHalt = false, wizTop = false;   // v0.12 wizCut: 자동 스캔이 목록 끝까지 못 감, wizHalt: 그중 사용자가 끝내기를 누른 것이 아님, wizTop(v0.21): 끝까지 갔지만 맨 위를 못 읽음
 let wizPart = null;   // v0.17 수동을 덜 읽고 끝냄: 그때의 coverage()
 let wizSaved = '';   // 12-23 보조 프로그램을 방금 받은 곳('바탕화면'·'다운로드 폴더'). 있으면 auto 단계가 저장 안내 대신 실행 안내를 보임
 let wizSeen = false;   // v0.15 자동: 아이템 화면을 한 번이라도 봤는지(그 전에는 캡처하지 않음)
@@ -689,6 +690,8 @@ const GUIDE_SAY = {
     '확실하지 않은 항목이 있습니다. 확인을 부탁드립니다.'],
   part: ['process1', '아직 못 읽은 줄이 있어요! 「이어서 스캔」을 누르고 남은 줄을 읽어 주세요.', // v0.17 수동을 덜 읽고 끝냄
     '아직 판독하지 못한 줄이 있습니다. 「이어서 스캔」을 누르고 남은 줄을 읽어 주십시오.'],
+  notop: ['process1', '앗, 목록 맨 위쪽을 못 읽었어요. 목록을 맨 위로 올리고 「다시 스캔」을 눌러 주세요!', // v0.21
+    '목록의 맨 위쪽을 판독하지 못했습니다. 목록을 맨 위로 올린 뒤, 「다시 스캔」을 눌러 주십시오.'],
   stop: ['process1', '어라? 스캔이 중간에 멈췄어요. 「다시 스캔」을 눌러 주세요!',
     '스캔이 중간에 중단되었습니다. 「다시 스캔」을 눌러 주십시오.'],
   none: ['process1', '앗, 읽은 선물이 없어요. 아이템 인벤토리를 연 뒤, 「다시 스캔」을 눌러 주세요!',
@@ -756,7 +759,7 @@ function wizTell(step) {
 }
 // 단계 → 대사 이름. stop = 중간에 멈춤, helper = 보조 프로그램을 아직 안 써 봄 → 저장 안내, saved = 방금 받음 → 공유부터, run = 실행 안내
 function wizSay(step) {
-  if (step === 'review') return wizHalt ? 'stop' : wizPart ? 'part' : step;
+  if (step === 'review') return wizHalt ? wizTop ? 'notop' : 'stop' : wizPart ? 'part' : step;
   if (step === 'get') return 'helper';
   if (step === 'share') return wizSaved ? 'saved' : step;
   if (step === 'nolist') return wiz.mode !== 'auto' ? 'nolistM' : wizSaved ? 'nolistS' : 'nolistA';
@@ -1061,9 +1064,17 @@ function cutShort() {
   const last = shots[shots.length - 1], r = last && last.res;
   return !!last && (!r || !r.ok || !!(r.bar && !r.bar.bottom));
 }
+// v0.21: 자동 스캔이 맨 위 화면을 못 읽었는지. 필터를 걸기 전 첫 화면이 맨 위였던 경우를 거르려고, 마지막 화면과 줄 수가 같은 목록만 봄(coverage와 같은 기준). 막대가 없으면(짧은 목록) 다 보이는 것
+function noTop() {
+  const ok = shots.filter(s => s.res && s.res.ok), last = ok[ok.length - 1];
+  if (!last || !last.res.bar) return false;
+  const now = listRows(last.res), tol = Math.max(1.5, now * .04);
+  return !ok.some(s => s.res.bar && s.res.bar.top && Math.abs(listRows(s.res) - now) <= tol);
+}
 function wizFinish(byQuiet, asked) {   // asked: 사용자가 「지금까지 읽은 것으로 끝내기」를 누름
   readLast();
-  wizCut = wiz.mode === 'auto' && cutShort(); wizHalt = wizCut && !asked;
+  const short = wiz.mode === 'auto' && cutShort(); wizTop = wiz.mode === 'auto' && !short && noTop();
+  wizCut = short || wizTop; wizHalt = wizCut && !asked;
   const cov = wiz.mode === 'manual' ? coverage() : null;
   wizPart = cov && !cov.full ? cov : null; if (wizPart) wizCut = true;
   if (track && !wizHalt && !wizPart) stopShare();   // v0.13: 중단이면 「다시 스캔」을 위해 공유를 유지. v0.17: 덜 읽은 수동도
@@ -1072,7 +1083,8 @@ function wizFinish(byQuiet, asked) {   // asked: 사용자가 「지금까지 �
   const r = wizCollect();
   if (!wizHalt && !wizPart && !r.sure.size && !r.unsure.length) { wizShow('none'); return; }
   const why = [];
-  if (wizHalt) why.push(say2('스캔이 목록 끝까지 가기 전에 멈췄어요. 아직 플래너에는 반영하지 않았어요.', '스캔이 목록 끝까지 가기 전에 중단되었습니다. 아직 플래너에 반영하지 않았습니다.'));
+  if (wizHalt && wizTop) why.push(say2('목록의 맨 위쪽을 못 읽었어요. 게임에서 목록을 맨 위로 올린 뒤 「다시 스캔」을 눌러 주세요! 아직 플래너에는 반영하지 않았어요.', '목록의 맨 위쪽을 판독하지 못했습니다. 게임에서 목록을 맨 위로 올린 뒤 「다시 스캔」을 눌러 주십시오. 아직 플래너에 반영하지 않았습니다.'));
+  else if (wizHalt) why.push(say2('스캔이 목록 끝까지 가기 전에 멈췄어요. 아직 플래너에는 반영하지 않았어요.', '스캔이 목록 끝까지 가기 전에 중단되었습니다. 아직 플래너에 반영하지 않았습니다.'));
   if (wizPart) why.push(`전체 약 ${cov.total}줄 중 ${cov.read}줄만 ${say2('읽었어요', '판독했습니다')}. ${{ up: '위쪽', down: '아래쪽', mid: '중간' }[cov.miss]}에 아직 ${say2('못 읽은 줄이 있어요', '판독하지 못한 줄이 있습니다')}.`);
   else if (wiz.mode !== 'manual' && !wizHalt && (r.other || r.gaps)) why.push(say2('캡처 사이에 이어지지 않는 곳이 있어서 빠진 선물이 있을 수 있어요. 되도록 다시 스캔해 주세요!', '캡처 사이에 이어지지 않는 구간이 있어 누락된 선물이 있을 수 있습니다. 가급적 다시 스캔해 주십시오.'));
   if (r.unsure.length) why.push(`${r.unsure.length}종은 ${say2('확실하지 않아요. 그림과 수량을 보시고 틀리면 고쳐 주세요!', '확실하지 않습니다. 그림과 수량을 확인하고 틀리면 고쳐 주십시오.')} (비우면 반영하지 않음)`);
