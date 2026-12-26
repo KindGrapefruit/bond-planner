@@ -1,0 +1,406 @@
+<!DOCTYPE html>
+<!-- ◇ inventory_scanner/student.html : 학생 스캔(인연 랭크·성급). 선물 플래너의 「학생 스캔」이 여는 창 -->
+<!-- v0.1 (12-27): 학생 상세 화면을 오른쪽 화살표로 한 명씩 넘기면 이름·랭크·노란 별을 읽어 플래너로 보냄(사용자 결정: 목록 스크롤 → 페이지 넘기기).
+v0.5 (12-27): 작은 게임 창 — 자동은 보조 프로그램 v0.32가 스캔하는 동안만 키움(그 전에는 "창이 작다"고 하지 않음). 수동은 최소 폭 1000.
+v0.4 (12-27): 자동은 학생 목록에서 시작(보조 프로그램 v0.28이 필터를 초기화하고 첫 학생부터 넘김) → 안내 문구 변경. 수동은 그대로 상세 화면에서 시작.
+v0.3 (12-27): 넘기기를 빠르게(사용자 결정) — 화면 공유 초당 10 → 20장, 확인 간격 0.2 → 0.1초. 같은 화면이 두 번 읽혀야 확정하는 것은 그대로.
+v0.2 (12-27): 자동(보조 프로그램 scan_helper v0.27이 → 키로 넘김)·수동 선택. 보조 프로그램은 선물 스캔과 같은 파일(사용자 결정: 합치기).
+     보조 프로그램은 창 제목의 [순번]을 보고 넘김(titleNow) → 제목을 바꾸면 scan_helper.ahk의 StudentSeq·ScannerWin도 함께 고칠 것.
+     선물 스캔(index.html)과는 별개의 페이지(사용자 결정: 공개 중인 선물 스캔에 영향이 없게). 화면 공유·안내 창·캐릭터 코드는 index.html v0.18에서 옮겨 옴 → 그쪽을 고치면 여기도 볼 것.
+     읽기 = student_detail.js. 플래너와 주고받는 것: ba-student-hello → (학생 이름 목록) ba-student-names, ba-student-scan-step, ba-student-scan-shot, ba-student-scan → ba-student-scan-ok -->
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BlueArchive 학생 스캐너</title>
+<style>
+  /* 색은 플래너(bond_planner)의 테마 값과 같게 */
+  :root { color-scheme:light dark; --blue:#1a8cff; --line:light-dark(#b6e0f2,#2a4f78); --card:light-dark(#fff,#10243d); --ink:light-dark(#0d2340,#e6f0ff); --sub:light-dark(#5a6b82,#9fb3cc); --bad:light-dark(#c0392b,#ff9a8c);
+    --g1:light-dark(#aee6f5,#0b2036); --g2:light-dark(#cde6f6,#122545); --g3:light-dark(#e3e5f3,#181d40); --g4:light-dark(#f1e1ef,#221a3c);
+    --h1:light-dark(#2fc6ef,#0f4a7a); --h2:light-dark(#1a9bff,#0f3d73); --h3:light-dark(#4f8dff,#2c3f86); }
+  :root[data-tone=plana] { --blue:#7b6ff0; --line:light-dark(#cbc4ef,#463d80);
+    --g1:light-dark(#bcbcf0,#14143a); --g2:light-dark(#d3cdf3,#1d1a44); --g3:light-dark(#e6dcf5,#251c46); --g4:light-dark(#f4e4f4,#2a1b40);
+    --h1:light-dark(#8f95f5,#2e2a78); --h2:light-dark(#8a7ee8,#3b2d7a); --h3:light-dark(#c38be3,#5a2f72); }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:"Pretendard","Malgun Gothic",sans-serif; background:var(--tri,none) 0 0/510px auto, linear-gradient(160deg,var(--g1),var(--g2) 35%,var(--g3) 65%,var(--g4)) fixed; min-height:100vh; color:var(--ink); }
+  header { position:sticky; top:0; z-index:2; background:var(--card); border-bottom:1.5px solid var(--line); padding:0 16px 12px; }
+  button { font:inherit; font-size:14px; padding:6px 12px; border:1px solid var(--line); border-radius:8px; background:var(--card); color:inherit; cursor:pointer; }
+  button.primary { background:var(--blue); border-color:var(--blue); color:#fff; }
+  button:disabled { opacity:.45; cursor:default; }
+  #guide { display:none; height:236px; }
+  #guide .in { position:relative; height:236px; overflow:hidden; }
+  #guide .ch { position:absolute; left:146px; top:6px; height:430px; aspect-ratio:var(--ar); transform:translateX(var(--cx)); pointer-events:none; }
+  #guide .ch img { position:absolute; inset:0; width:100%; height:100%; }
+  #guide .say { position:absolute; left:292px; right:4px; top:50%; transform:translateY(-50%); padding:12px 18px 14px; border:1.5px solid var(--line); border-radius:16px; background:var(--card); box-shadow:0 4px 16px rgba(30,60,120,.16); }
+  #guide .say::before { content:""; position:absolute; left:-9px; top:50%; width:15px; height:15px; margin-top:-8px; background:var(--card); border:solid var(--line); border-width:0 0 1.5px 1.5px; transform:rotate(45deg); }
+  #guide .nm { font-size:14px; font-weight:800; color:var(--blue); }
+  #guide .tx { margin:2px 0 0; font-size:17px; font-weight:600; line-height:1.5; word-break:keep-all; }
+  #guide .tx span { color:transparent; }   /* 아직 안 나온 글자. 자리를 미리 차지해서 말풍선 크기가 안 바뀜 */
+  #guide.low .in { position:fixed; left:0; right:0; bottom:0; z-index:5; border-top:1.5px solid var(--line); background:linear-gradient(100deg,var(--g1),var(--g3)); }
+  #guide.low .ch { left:162px; } #guide.low .say { left:308px; right:20px; }
+  @media (max-width:600px) { #guide .ch { left:80px; height:330px; } #guide .say { left:164px; } #guide .tx { font-size:15px; } }
+  #wiz { font-size:15px; line-height:1.6; }
+  #wiz h2 { font-size:19px; margin:0 0 8px; }
+  #wiz p { margin:0 0 8px; }
+  #wiz .sub { color:var(--sub); font-size:13px; }
+  #wiz .act { display:flex; flex-wrap:wrap; gap:8px; margin:10px 0 4px; }
+  #wiz .act button { font-size:15px; padding:9px 16px; }
+  #wiz .warn { color:var(--bad); }
+  #wiz .pick { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin:10px 0 4px; }
+  #wiz .pick button { text-align:left; padding:12px 14px; line-height:1.5; }
+  #wiz .pick b { display:block; font-size:16px; }
+  .hinfo { margin:0 0 8px; font-size:13px; color:var(--sub); } .hinfo summary { cursor:pointer; } .hinfo p { margin:6px 0 0; } .hinfo code { overflow-wrap:anywhere; user-select:all; }
+  header { position:static; background:none; border:0; padding:0 16px 12px; }
+  #guide { display:block; }
+  #wiz { position:relative; padding:20px 22px; background:var(--card); border:1.5px solid var(--line); border-radius:14px; box-shadow:0 6px 22px rgba(30,60,120,.14); }
+  #wiz .warn { color:var(--bad); }
+  #got { display:flex; flex-wrap:wrap; gap:6px; margin:10px 0 0; padding:0; max-height:230px; overflow:auto; list-style:none; font-size:13px; }
+  #got li { padding:3px 9px; border:1px solid var(--line); border-radius:99px; font-variant-numeric:tabular-nums; }
+  #vid { display:none; }
+</style>
+</head>
+<body>
+<header>
+  <section id="guide" aria-label="안내"><div class="in"><div class="ch"><img class="bd" alt=""><img class="hl" alt=""></div><div class="say"><div class="nm"></div><p class="tx" role="status"></p></div></div></section>
+  <section id="wiz"></section>
+</header>
+<video id="vid" muted playsinline></video>
+<script src="student_scan.js"></script>
+<script src="student_detail.js"></script>
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const POLL_MS = 100;                    // v0.3: 200 → 100. 화면 확인 간격(Worker 타이머라 창이 가려져도 늦어지지 않음)
+const LOOK_MS = 1500;                   // 공유한 뒤 이만큼 상세 화면이 안 보이면 안내
+const QS = new URLSearchParams(location.search);
+const POST_TO = location.protocol === 'file:' ? '*' : location.origin;   // 같은 사이트의 플래너에만. file://은 출처를 지정할 수 없음
+const tell = m => { if (window.opener) try { window.opener.postMessage(m, POST_TO); } catch (e) {} };
+// ── 테마(플래너가 넘긴 ?tone= → 저장된 값 → arona) ──
+let tone = QS.get('tone'); if (!tone) try { tone = localStorage.getItem('bondPlanner.tone'); } catch (e) {}
+const PLANA = tone === 'plana'; document.documentElement.dataset.tone = PLANA ? 'plana' : 'arona';
+const say2 = (a, p) => PLANA ? p : a;
+
+// ── 단계별 대사 [표정, 아로나, 프라나]. 플래너 GUIDE_SAY의 stu_* 와 같은 내용(그쪽은 "왼쪽 창에서"가 붙음) ──
+const GUIDE_SAY = {
+  mode: ['start', '어떤 방법으로 할까요? 자동은 보조 프로그램(약 1.8 MB)을 받아야 하고, 수동은 선생님이 직접 한 명씩 넘겨 주셔야 해요!',
+    '스캔 방법을 선택해 주십시오. 자동은 보조 프로그램(약 1.8 MB)이 필요합니다. 수동은 선생님이 직접 한 명씩 넘기셔야 합니다.'],
+  get: ['start', '「바탕화면에 다운로드」를 눌러 주세요! 예전 scroll_helper.exe는 학생을 못 넘겨서 새로 받으셔야 해요.',
+    '「바탕화면에 다운로드」를 눌러 주십시오. 이전 scroll_helper.exe는 학생 넘기기를 지원하지 않습니다.'],
+  saved: ['start', '다운로드했어요! 실행은 잠시 뒤에 할게요. 먼저 「게임 창 선택」을 눌러 주세요!',
+    '다운로드 확인. 실행 전에 「게임 창 선택」을 먼저 눌러 주십시오.'],
+  run: ['start', '게임에서 학생 목록을 연 뒤, 받은 scan_helper.exe를 실행해 주세요! 처음 한 번만 직접 실행해 주시면, 다음부터는 제가 바로 불러올게요!',
+    '게임에서 학생 목록을 연 뒤, 받은 scan_helper.exe를 실행해 주십시오. 최초 1회만 수동 실행이 필요합니다. 이후에는 자동으로 호출합니다.'],
+  call: ['process2', '보조 프로그램을 부르고 있어요. 브라우저에서 「열기」를 눌러 주세요! 안 켜지면 「다시 받기」를 눌러 주세요.',
+    '보조 프로그램 호출 중. 브라우저에서 「열기」를 눌러 주십시오. 실행되지 않으면 「다시 받기」를 눌러 주십시오.'],
+  auto: ['process2', '열심히 읽고 있어요! 게임 창은 잠시만 그대로 두세요. 멈추고 싶으시면 F10을 눌러 주세요.',
+    '스캔 진행 중. 게임 창을 그대로 두어 주십시오. 중단하려면 F10을 눌러 주십시오.'],
+  wait: ['process2', '준비하고 있어요. 잠시만 기다려 주세요!', '준비 중. 잠시 기다려 주십시오.'],
+  share: ['start', '「게임 창 선택」을 눌러 주세요!', '대기 중. 「게임 창 선택」을 눌러 주십시오.'],
+  picker: ['start', '「창(Window)」 탭에서 BlueArchive를 고르고 「공유」를 눌러 주세요! 목록에 없으면 작업 표시줄에서 게임을 한 번 눌러 주세요.',
+    '「창(Window)」 탭에서 BlueArchive를 선택한 뒤, 「공유」를 눌러 주십시오. 목록에 없으면 작업 표시줄에서 게임을 한 번 눌러 주십시오.'],
+  look: ['process2', '게임 화면을 확인하고 있어요. 잠시만 기다려 주세요!', '게임 화면 확인 중. 잠시 기다려 주십시오.'],
+  nolist: ['process1', '어라? 학생 상세 화면이 안 보여요. 게임에서 학생 한 명을 눌러 상세 화면을 열면 바로 읽기 시작할게요!',
+    '학생 상세 화면이 확인되지 않습니다. 게임에서 학생 한 명을 눌러 상세 화면을 열면 바로 읽기 시작합니다.'],
+  small: ['process1', '게임 창이 너무 작아서 숫자를 잘못 읽을 수 있어요. 창의 가로 폭을 1000 이상으로 키워 주세요!', '게임 창이 작아 숫자를 정확히 판독할 수 없습니다. 창의 가로 폭을 1000 이상으로 키워 주십시오.'],
+  read: ['process2', '오른쪽 화살표로 한 명씩 천천히 넘겨 주세요. 다 넘기셨으면 「스캔 끝내기」를 눌러 주세요!', '오른쪽 화살표로 한 명씩 천천히 넘겨 주십시오. 완료하셨다면 「스캔 끝내기」를 눌러 주십시오.'],
+  lap: ['comp', '한 바퀴 다 돌았어요! 「스캔 끝내기」를 눌러 주세요.', '한 바퀴를 모두 확인했습니다. 「스캔 끝내기」를 눌러 주십시오.'],
+  lapmiss: ['process1', '한 바퀴 돌았는데 너무 빨리 지나간 학생이 있어요. 한 번 더 천천히 넘겨 주세요!', '한 바퀴 완료. 너무 빨리 지나간 학생이 있습니다. 한 번 더 천천히 넘겨 주십시오.'],
+  review: ['process1', '으음, 확실하게 못 읽은 학생이 있어요. 확인해 주시겠어요?', '확실하지 않은 학생이 있습니다. 확인을 부탁드립니다.'],
+  none: ['process1', '앗, 읽은 학생이 없어요. 게임에서 학생 목록이나 상세 화면을 연 뒤, 「다시 스캔」을 눌러 주세요!', '읽은 학생이 없습니다. 게임에서 학생 목록이나 상세 화면을 연 뒤, 「다시 스캔」을 눌러 주십시오.'],
+  send: ['process2', '플래너로 보내고 있어요!', '플래너로 전송 중.'],
+  done: ['comp', '다 보냈어요! 이 창은 곧 닫혀요.', '전송 완료. 이 창은 곧 닫힙니다.'],
+  fail: ['process1', '앗, 결과를 못 보냈어요. 「다시 보내기」를 눌러 주세요!', '결과 전송 실패. 「다시 보내기」를 눌러 주십시오.'],
+  noplan: ['process1', '플래너와 연결되지 않았어요. 선물 플래너에서 「학생 스캔」을 다시 눌러 주세요!', '플래너와 연결되지 않았습니다. 선물 플래너에서 「학생 스캔」을 다시 눌러 주십시오.'],
+  nofont: ['process1', '글자를 비교할 글꼴을 못 받았어요. 인터넷 연결을 확인하고 「다시 시도」를 눌러 주세요!', '비교용 글꼴을 받지 못했습니다. 인터넷 연결을 확인한 뒤 「다시 시도」를 눌러 주십시오.'],
+};
+const [WHO, WHO_CX, WHO_AR, WHO_HALO] = PLANA ? ['프라나', '-53.7%', '939/1200', '61.7% 9.9%'] : ['아로나', '-51.6%', '825/1200', '63% 8.3%'];
+const faceSrc = (face, halo) => `images/char/${PLANA ? 'plana' : 'arona'}_${face}${halo ? '_halo' : ''}.webp`;
+const faceKeep = [];
+let sayStep = '', sayTimer = 0;
+{
+  const g = $('guide'), ch = g.querySelector('.ch'), hl = g.querySelector('.hl'), S = Math.sin;
+  ch.style.setProperty('--cx', WHO_CX); ch.style.setProperty('--ar', WHO_AR); hl.style.transformOrigin = WHO_HALO; g.querySelector('.nm').textContent = WHO;
+  for (const f of ['start', 'process1', 'process2', 'comp']) for (const h of [0, 1]) { const i = new Image(); i.src = faceSrc(f, h); faceKeep.push(i); }
+  const tick = now => { const t = now / 1000; hl.style.transform = `translate(${S(t * .9).toFixed(2)}px,${(S(t * 1.9) * 2.5).toFixed(2)}px) rotate(${(S(t * 1.1 + 1) * 1.2).toFixed(2)}deg)`; requestAnimationFrame(tick); };
+  requestAnimationFrame(tick);
+}
+function guideSay(step) {
+  const say = GUIDE_SAY[step], g = $('guide'); if (!say) return;
+  g.classList.toggle('low', step === 'picker');
+  if (step === sayStep) return;
+  sayStep = step; tell({ type: 'ba-student-scan-step', step });
+  const ch = g.querySelector('.ch'), bd = ch.querySelector('.bd'), tx = g.querySelector('.tx'), src = faceSrc(say[0]), text = say[PLANA ? 2 : 1];
+  if (bd.getAttribute('src') !== src) {
+    bd.src = src; ch.querySelector('.hl').src = faceSrc(say[0], 1);
+    ch.animate([{ translate: '0 0' }, { translate: '0 -8px', offset: .4 }, { translate: '0 0' }], { duration: 300, easing: 'ease-out' });
+  }
+  clearInterval(sayTimer);
+  const rest = document.createElement('span'), shown = document.createTextNode(''), t0 = performance.now();
+  rest.textContent = text; tx.replaceChildren(shown, rest);
+  sayTimer = setInterval(() => { const n = Math.floor((performance.now() - t0) / 1000 * 45); shown.data = text.slice(0, n); rest.textContent = text.slice(n); if (n >= text.length) clearInterval(sayTimer); }, 16);
+}
+
+// ── 단계 화면 ──
+let step = '', names = null, S = null, layout = null, last = null, lookAt = 0;   // last: 마지막으로 읽은 결과(안내용)
+function acts(list) {   // [글자, 할 일, 주 버튼 여부]
+  const box = document.createElement('div'); box.className = 'act';
+  for (const [label, fn, main] of list) { const b = document.createElement('button'); b.type = 'button'; b.textContent = label; if (main) b.className = 'primary'; b.onclick = fn; box.append(b); }
+  $('wiz').append(box); const m = box.querySelector('.primary'); if (m) m.focus();
+}
+// ── v0.2 자동 넘기기(보조 프로그램 scan_helper.exe v0.27 이상) ──
+const HELPER_URL = 'scan_helper.exe', HELPER_PROTO = 'ba-gift-scan://student';
+const HELPER_READY = 'baScan.studentReady';     // '1' = 학생 자동 넘기기를 해 본 적 있음(v0.27 이상이 등록돼 있음). 선물 쪽 표시(baScan.helperReady)는 예전 exe일 수 있어 따로 둠
+// 받은 파일이 원본인지 확인하는 값. exe를 다시 컴파일하면 bond_planner/tools/sync_scanner.ps1이 고침(손으로 고치지 말 것)
+const HELPER_SHA = 'F3B54852EECE131A4EDBCD97DFD9CE0C1BF37AA88C33CBE9BC303A0668F68DA4';
+const HELPER_INFO = '<details class="hinfo"><summary>파일 확인 · 완전히 지우는 방법</summary>' +
+  `<p><b>원본 확인</b>: PowerShell에서 <code>Get-FileHash 파일경로</code>를 실행한 값이 아래와 같으면 원본입니다.<br>SHA-256 <code>${HELPER_SHA}</code></p>` +
+  '<p><b>지우기</b>: 스캔이 끝나면 scan_helper.exe를 지우셔도 됩니다. Windows에 등록된 실행 주소까지 지우려면 명령 프롬프트에서 아래를 실행해 주세요.<br><code>reg delete "HKCU\\Software\\Classes\\ba-gift-scan" /f</code></p></details>';
+let auto = false, saved = '', called = false, autoFrom = 0;   // saved: 방금 받은 곳, called: 주소로 불렀음, autoFrom: 부르기 전까지 읽은 순번
+const helperReady = () => { try { return localStorage.getItem(HELPER_READY) === '1'; } catch (e) { return false; } };
+const over = () => S && S.lap && (!S.passed.length || auto && S.laps >= 2);   // 자동은 놓친 학생이 있어도 두 바퀴까지만
+function launch() { called = true; autoFrom = seq; guideSay('call'); location.href = HELPER_PROTO; }   // 등록 안 된 주소면 브라우저가 무시함(이 페이지는 그대로)
+// 바탕화면에 저장(선물 스캐너 wizSave와 같은 방식). 저장 창을 못 쓰는 브라우저면 일반 다운로드
+async function saveHelper() {
+  const say = (t, warn) => { const p = $('msg'); if (p) { p.textContent = t; p.className = warn ? 'warn' : ''; } };
+  if (location.protocol === 'file:') { say('파일로 직접 연 페이지에서는 보조 프로그램을 받을 수 없습니다. 웹 주소(http)로 열어 주세요.', true); return; }
+  const next = where => { saved = where; called = false; show(track ? 'read' : 'share'); };
+  const plain = why => { const a = document.createElement('a'); a.href = HELPER_URL; a.download = 'scan_helper.exe'; a.click(); next('다운로드 폴더'); say((why ? `바탕화면에 바로 저장하지 못했습니다(${why.name}: ${why.message}). ` : '') + '다운로드 폴더에 scan_helper.exe를 받습니다.', !!why); };
+  if (!window.showSaveFilePicker) return plain();
+  let file;
+  try { file = await showSaveFilePicker({ suggestedName: 'scan_helper.exe', startIn: 'desktop' }); }
+  catch (e) { if (e.name === 'AbortError') say('저장이 취소되었습니다.', true); else plain(e); return; }
+  try {
+    say('받는 중…');
+    const r = await fetch(HELPER_URL); if (!r.ok) throw new Error(r.status);
+    const out = await file.createWritable(); await out.write(await r.blob()); await out.close();
+    next('바탕화면'); say(`${file.name} 파일을 저장했습니다.`);
+  } catch (e) {
+    try { if (file.remove && !(await file.getFile()).size) await file.remove(); } catch (x) {}   // 저장 창이 만든 빈 파일 치우기
+    plain(e);
+  }
+}
+// 단계 → 대사 이름. 자동일 때 읽는 중의 대사가 다름
+function sayOf(s) {
+  if (!auto) return s;
+  if (s === 'lap') return 'auto';
+  if (s === 'share' && saved) return 'saved';
+  if (s === 'small') return seq > autoFrom + 1 ? 'auto' : called ? 'call' : 'run';   // v0.5: 자동은 보조 프로그램이 창을 키움
+  if (s === 'read' || s === 'lapmiss' || s === 'nolist' && seq <= autoFrom + 1) return seq > autoFrom + 1 ? 'auto' : called ? 'call' : 'run';
+  return s;
+}
+function show(s) {
+  step = s; guideSay(sayOf(s)); titleNow();
+  const w = $('wiz');
+  if (s === 'wait') w.innerHTML = '<h2>준비 중…</h2>';
+  else if (s === 'mode') {
+    w.innerHTML = '<h2>스캔 방법</h2><div class="pick"><button id="bAuto"><b>자동</b>보조 프로그램이 끝까지 넘겨 줍니다 (Windows, 250명에 약 2~3분)</button>' +
+      '<button id="bManual"><b>수동</b>직접 넘기면 한 명씩 읽습니다</button></div>';
+    $('bAuto').onclick = () => { auto = true; show(helperReady() || saved ? 'share' : 'get'); };
+    $('bManual').onclick = () => { auto = false; show('share'); };
+    $('bAuto').focus();
+  } else if (s === 'get') {
+    w.innerHTML = '<h2>보조 프로그램 받기</h2><p>학생을 대신 넘겨 주는 보조 프로그램을 <b>바탕화면에 저장</b>합니다. 실행은 게임 화면을 공유한 뒤에 합니다.</p>' +
+      '<p>선물 스캔에서 쓰는 것과 같은 파일이지만, <b>예전에 받은 것(scroll_helper.exe)은 학생을 넘기지 못합니다</b>. 예전 파일은 지우셔도 됩니다.</p>' +
+      '<p class="sub">설치 과정 없는 파일 하나입니다. 다음에 이 페이지에서 바로 켤 수 있도록 Windows에 실행 주소(ba-gift-scan)만 등록합니다.</p>' + HELPER_INFO + '<p id="msg" role="status"></p>';
+    acts([['바탕화면에 다운로드', saveHelper, true], ['scan_helper를 이미 받음', () => { saved = '저장한 곳'; show('share'); }], ['방법 다시 고르기', () => show('mode')]]);
+  } else if (s === 'share') {
+    w.innerHTML = '<h2>1. 게임 화면 공유</h2><p>버튼을 누르면 뜨는 창에서 <b>BlueArchive</b>를 골라 「공유」를 누르시면 됩니다.</p>' +
+      '<p class="sub"><b>목록에 게임이 없으면</b> 작업 표시줄에서 게임을 한 번 눌러 주세요. 최소화된 게임은 목록에 나오지 않습니다.</p>' +
+      '<p class="sub">화면은 이 브라우저 안에서만 읽고 어디로도 보내지 않습니다.</p><p id="msg" class="warn" role="status"></p>';
+    acts([['게임 창 선택', startShare, true], ['방법 다시 고르기', () => show('mode')]]);
+  } else if (auto && READING.includes(s)) {
+    w.innerHTML = '<h2>2. 자동 넘기기</h2>' + (saved
+      ? `<p>① 게임에서 <b>학생 목록</b>을 엽니다.<br>② 받은 <b>scan_helper.exe</b>를 실행합니다(${saved}). 2초 뒤 필터와 검색을 풀고 첫 학생부터 넘깁니다.</p>` +
+        '<p class="sub">Windows가 "PC 보호"를 띄우면 「추가 정보」 → 「실행」, 권한을 물으면 「예」를 눌러 주세요. 바탕화면을 여느라 내려간 창은 다시 올라옵니다.</p>'
+      : '<p>게임에서 <b>학생 목록</b>을 열어 두세요. 확인 창에 나오는 이름은 <b>BlueArchive 스캔 보조 프로그램</b>이고, 열리면 2초 뒤 필터와 검색을 풀고 첫 학생부터 넘깁니다.</p>' +
+        '<p class="sub">확인 창이 뜨지 않으면 「자동 넘기기 시작」을 눌러 주세요. 게임이 관리자 권한이면 Windows 확인창에서 「예」를 눌러 주세요.</p>') +
+      HELPER_INFO + '<p class="sub">게임 창이 작으면 스캔하는 동안만 키웠다가 되돌려 놓습니다. 넘기는 동안 게임 창과 마우스를 그대로 두세요. F10을 누르면 멈춥니다. 한 바퀴를 돌면 자동으로 끝납니다.</p><p id="msg" role="status"></p><p id="prog" role="status"></p><ul id="got"></ul>';
+    acts([['자동 넘기기 시작', launch, true], ['다시 받기', saveHelper], ['스캔 끝내기', () => finish()], ['다른 창 선택', () => { stopShare(); startShare(); }]]);
+    for (const e of S.result().students) chip(e);
+    progress();
+  } else if (READING.includes(s)) {
+    w.innerHTML = '<h2>2. 학생 넘기기</h2><p>게임의 학생 상세 화면에서 <b>오른쪽 화살표</b>로 한 명씩 넘겨 주세요. 한 명에 0.5초쯤이면 됩니다. 게임 창의 가로 폭은 1000 이상이어야 합니다.</p>' +
+      '<p class="sub">다른 창이 게임의 왼쪽 아래(이름·별)를 가리지 않게 해 주세요. 몇 명만 읽고 끝내도 되고, 게임에서 필터나 검색을 걸어 두면 걸러진 학생만 넘어갑니다.</p><p id="prog" role="status"></p><ul id="got"></ul>';
+    acts([['스캔 끝내기', () => finish(), true], ...(pipOk ? [['안내 창 열기', pipOpen]] : []), ['다른 창 선택', () => { stopShare(); startShare(); }]]);
+    for (const e of S.result().students) chip(e);
+    progress();
+  } else if (s === 'none') { w.innerHTML = ''; acts([['다시 스캔', again, true]]); }
+  else if (s === 'review') {
+    const r = S.result(); w.innerHTML = `<h2>3. 확인</h2><p>${r.students.length}명을 읽었습니다.</p>`;
+    const line = (t, cls) => { const p = document.createElement('p'); if (cls) p.className = cls; p.textContent = t; w.append(p); };
+    if (r.passed.length) line(`너무 빨리 지나간 학생 ${r.passed.length}명: ${r.passed.join(', ')}`, 'warn');
+    if (r.clash.length) line(`같은 이름이 다른 값으로 두 번 읽힌 학생 ${r.clash.length}명(반영하지 않음): ${r.clash.map(c => c.name).join(', ')}`, 'warn');
+    if (r.unread.length) {
+      line(`이름을 확실하게 못 읽은 학생 ${r.unread.length}명(반영하지 않음). 플래너에 아직 없는 새 학생일 수 있습니다.`, 'warn');
+      for (const u of r.unread.slice(0, 12)) { const i = new Image(); i.src = u.pic; i.alt = u.guess; i.style.cssText = 'display:block;width:280px;margin:4px 0;border-radius:4px'; w.append(i); }
+    }
+    acts([...(track ? [['이어서 읽기', () => { auto = false; show('read'); pipOpen(); }, true]] : [['다시 스캔', again, true]]), ...(r.students.length ? [['이대로 플래너로', send]] : [])]);
+  } else if (s === 'send') w.innerHTML = '<h2>플래너로 보내는 중…</h2>';
+  else if (s === 'done') { w.innerHTML = '<h2>플래너로 보냈습니다</h2><p>플래너에서 결과를 확인해 주세요.</p>'; setTimeout(() => window.close(), 1500); }
+  else if (s === 'fail') { w.innerHTML = '<p>선물 플래너 탭이 열려 있는지 확인해 주세요.</p>'; acts([['다시 보내기', send, true]]); }
+  else if (s === 'noplan') w.innerHTML = '<h2>플래너에서 열어 주세요</h2>';
+  else if (s === 'nofont') { w.innerHTML = ''; acts([['다시 시도', start, true]]); }
+  pipDraw();
+}
+const READING = ['look', 'nolist', 'small', 'read', 'lap', 'lapmiss'];
+// 12-27: 창 제목에 읽은 순번을 표시 → 보조 프로그램(scan_helper.ahk Student_Run)이 이 번호가 오르면 다음 학생으로 넘기고, "끝"이면 멈춤
+const TITLE = document.title + (PLANA ? ' · Plana' : ''); let seq = 0;   // "스캐너 · Plana"로 보조 프로그램이 띠 색을 고름
+const titleNow = () => { document.title = READING.includes(step) ? `${TITLE} [${seq}${step === 'lap' || over() ? ' 끝' : ''}]` : TITLE + (step === 'review' ? ' · 확인 필요' : ''); };
+function mode(s) { if (step === s) return; step = s; guideSay(sayOf(s)); titleNow(); pipDraw(); }   // 읽는 동안의 상태만 바꿈(화면은 그대로)
+function chip(e) { const g = $('got'); if (!g) return; const li = document.createElement('li'); li.textContent = `${e.name} ♥${e.rank} ★${e.star}`; g.prepend(li); }
+const progText = () => `${S.count}명 읽음` + (S.unread ? ` · 못 읽음 ${S.unread}명` : '') + (S.passed.length ? ` · 놓침 ${S.passed.length}명` : '');
+function progress() { const p = $('prog'); if (p) p.textContent = S.count || S.unread ? progText() : '아직 읽은 학생이 없습니다.'; }
+
+// ── 화면 공유 ──
+let stream = null, track = null, imgCap = null, stopTick = null, busySince = 0;
+async function grab(into) {
+  const put = (src, w, h) => { into.width = w; into.height = h; into.getContext('2d', { willReadFrequently: true }).drawImage(src, 0, 0, w, h); return into; };
+  if (imgCap) try { const b = await imgCap.grabFrame(), c = put(b, b.width, b.height); if (b.close) b.close(); return c; } catch (e) { /* 아래 video로 */ }
+  const v = $('vid'); return v.videoWidth ? put(v, v.videoWidth, v.videoHeight) : null;
+}
+async function startShare() {
+  const msg = t => { const p = $('msg'); if (p) p.textContent = t; };
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia) { msg('이 브라우저에서는 화면 공유를 쓸 수 없습니다. PC의 Chrome·Edge에서 열어 주세요.'); return; }
+  const was = READING.includes(step); pipOpen();          // 안내 창은 누른 순간에만 열 수 있음
+  let focusOpt = {}; try { const controller = new CaptureController(); controller.setFocusBehavior('no-focus-change'); focusOpt = { controller }; } catch (e) {}
+  guideSay('picker');
+  let st;
+  try {
+    st = await navigator.mediaDevices.getDisplayMedia({ ...focusOpt, video: { displaySurface: 'window', frameRate: 20, cursor: 'never' }, audio: false, monitorTypeSurfaces: 'exclude', selfBrowserSurface: 'exclude', surfaceSwitching: 'exclude' });
+  } catch (e) { show(was && S.count ? 'review' : 'share'); msg('창 선택이 취소되었습니다.'); return; }
+  await attach(st);
+}
+async function attach(st) {   // 시험에서는 영상 스트림을 바로 넣음
+  stream = st; const t = track = st.getVideoTracks()[0];
+  t.addEventListener('ended', () => { if (track !== t) return; stopShare(); if (READING.includes(step)) finish(); else if (step === 'review') show('review'); });
+  imgCap = 'ImageCapture' in window ? new ImageCapture(t) : null;
+  const v = $('vid'); v.srcObject = st;
+  await Promise.race([v.play().catch(() => {}), new Promise(r => setTimeout(r, 1500))]);   // 최소화된 창은 play()가 끝나지 않음
+  if (track !== t) return;
+  layout = null; lookAt = Date.now(); show('look'); startTick();
+  if (auto && !saved && helperReady()) launch();                                          // 해 본 적이 있으면 버튼 없이 바로
+}
+function stopShare() {
+  if (stopTick) stopTick();
+  if (stream) stream.getTracks().forEach(t => t.stop());
+  stream = track = imgCap = null; $('vid').srcObject = null;
+}
+function startTick() {
+  if (stopTick) stopTick();
+  let busy = false, w = null, iv = 0; const cv = [document.createElement('canvas'), document.createElement('canvas')]; let n = 0;
+  const tick = async () => {
+    if (!READING.includes(step)) return;
+    if (step === 'look' && Date.now() - lookAt >= LOOK_MS) mode('nolist');
+    const i = S.idle(performance.now()); if (i) took(i);          // 화면이 멈추면 새 프레임이 안 와서 grab이 기다림 → 그동안에도 확정
+    if (busy || !track || track.readyState !== 'live') return;
+    busy = true;
+    try { const from = track, c = await grab(cv[n++ % 2]); if (c && from === track && READING.includes(step)) look(c); } catch (e) { console.error(e); }
+    busy = false;
+  };
+  const plain = () => { if (!iv) iv = setInterval(tick, POLL_MS); };
+  try {
+    const url = URL.createObjectURL(new Blob([`setInterval(() => postMessage(0), ${POLL_MS})`], { type: 'text/javascript' }));
+    w = new Worker(url); w.onmessage = tick; w.onerror = () => { if (stopTick === stop) plain(); };
+  } catch (e) { plain(); }
+  const stop = () => { if (w) w.terminate(); clearInterval(iv); stopTick = null; };
+  stopTick = stop;
+}
+function look(c) {
+  const r = BADetail.read(c, names, layout, S.doneKey); if (r.ok && r.layout) layout = r.layout;
+  if (r.skip) { if (['look', 'nolist', 'small'].includes(step)) mode('read'); pipDraw(); return; }
+  const q = S.add(r, performance.now());
+  if (q.state === 'none') { if (q.why === 'small') mode('small'); else if (step !== 'look') mode('nolist'); return; }
+  if (['look', 'nolist', 'small'].includes(step)) mode('read');
+  if (q.state !== 'wait' && q.state !== 'same') took(q); else pipDraw();
+}
+function took(q) {   // 한 명 확정
+  last = q;
+  seq++;
+  if (q.state === 'new') { chip({ name: q.r.name, rank: q.r.rank, star: q.r.star }); tell({ type: 'ba-student-scan-shot' }); }
+  if (auto && seq === autoFrom + 2) { guideSay(sayOf('read')); try { localStorage.setItem(HELPER_READY, '1'); } catch (e) {} }
+  if (S.lap) mode(S.passed.length ? 'lapmiss' : 'lap');
+  titleNow();
+  progress(); pipDraw();
+  if (auto && over()) setTimeout(() => { if (auto && over() && READING.includes(step)) finish(); }, 500);   // 자동은 한 바퀴를 돌면 바로 결과로(보조 프로그램이 제목의 "끝"을 본 뒤)
+}
+
+// ── 항상 위 안내 창(Chrome·Edge) ──
+const pipOk = 'documentPictureInPicture' in window;
+let pip = null, pipKey = '';
+async function pipOpen() {
+  if (!pipOk || pip || auto) return;      // 자동은 보조 프로그램이 게임 위에 안내 띠를 띄움
+  let p; try { p = await documentPictureInPicture.requestWindow({ width: 440, height: 150, disallowReturnToOpener: true }); } catch (e) { console.warn('안내 창을 열지 못함', e); return; }
+  pip = p; pipKey = ''; p.addEventListener('pagehide', () => { if (pip === p) pip = null; });
+  const d = p.document, st = d.createElement('style');
+  st.textContent = `*{box-sizing:border-box}html,body{height:100%;margin:0}
+    body{display:flex;overflow:hidden;color:#fff;font-family:"Pretendard","Malgun Gothic",sans-serif;background:linear-gradient(100deg,${PLANA ? '#3a3180,#7b6ff0' : '#12386b,#1a8cff'})}
+    .t{flex:1;min-width:0;display:flex;flex-direction:column;justify-content:center;gap:6px;padding:8px 4px 8px 16px}
+    #m{margin:0;font-size:16px;font-weight:700;line-height:1.35;word-break:keep-all}#l{margin:0;font-size:18px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .r{display:flex;align-items:center;gap:10px}#s{flex:1;font-size:13px;opacity:.92}
+    button{font:inherit;font-size:13px;font-weight:700;padding:6px 12px;border:0;border-radius:7px;background:#fff;color:${PLANA ? '#5a4fd0' : '#0f6fd6'};cursor:pointer}button:disabled{opacity:.45;cursor:default}
+    .c{position:relative;flex:none;width:112px;overflow:hidden}.c img{position:absolute;left:50%;top:4px;height:330px;transform:translateX(${WHO_CX})}
+    @media(max-width:340px){.c{display:none}.t{padding-right:12px}}`;
+  d.head.append(st); d.title = '학생 스캔 안내';
+  d.body.innerHTML = '<div class="t"><p id="l"></p><p id="m" role="status"></p><div class="r"><span id="s"></span><button id="e">스캔 끝내기</button></div></div><div class="c"><img id="f" alt=""><img id="h" alt=""></div>';
+  d.getElementById('e').onclick = () => { finish(); if (!['send', 'done'].includes(step)) try { window.focus(); if (window.name) p.open('', window.name); } catch (e) {} };
+  pipDraw();
+}
+function pipSay() {   // [표정, 할 일]
+  if (!READING.includes(step)) return ['start', say2('스캐너 창에서 「게임 창 선택」을 눌러 주세요!', '스캐너 창에서 「게임 창 선택」을 눌러 주십시오.')];
+  if (step === 'small') return ['process1', say2('게임 창이 너무 작아요. 조금 키워 주세요!', '게임 창이 작습니다. 창을 키워 주십시오.')];
+  if (step === 'look' || step === 'nolist') return ['process1', say2('게임에서 학생 상세 화면을 열어 주세요!', '게임에서 학생 상세 화면을 열어 주십시오.')];
+  if (S.tooFast(performance.now())) return ['process1', say2('앗, 너무 빨라요. 조금만 천천히 넘겨 주세요!', '속도가 빠릅니다. 천천히 넘겨 주십시오.')];
+  if (step === 'lap' || step === 'lapmiss') return S.passed.length ? ['process1', say2(`한 바퀴 돌았는데 ${S.passed.length}명을 놓쳤어요. 한 번 더 넘겨 주세요!`, `한 바퀴 완료. ${S.passed.length}명을 놓쳤습니다. 한 번 더 넘겨 주십시오.`)]
+    : ['comp', say2('한 바퀴 다 돌았어요! 「스캔 끝내기」를 눌러 주세요.', '한 바퀴 완료. 「스캔 끝내기」를 눌러 주십시오.')];
+  if (last && last.state === 'unread') return ['process1', say2('이 학생은 이름을 못 읽었어요. 다음으로 넘겨 주세요!', '이 학생의 이름을 판독하지 못했습니다. 다음으로 넘겨 주십시오.')];
+  return ['process2', say2('오른쪽 화살표로 다음 학생을 보여 주세요!', '오른쪽 화살표로 다음 학생을 표시해 주십시오.')];
+}
+function pipDraw() {
+  if (!pip) return;
+  if (!['share', ...READING].includes(step)) { const p = pip; pip = null; setTimeout(() => p.close()); return; }
+  const [face, text] = pipSay(), l = last && last.r.sure && READING.includes(step) ? `${last.r.name} ♥${last.r.rank} ★${last.r.star}` : '', n = S ? progText() : '';
+  const key = [face, text, l, n, step].join('|'); if (key === pipKey) return; pipKey = key;
+  const p = id => pip.document.getElementById(id), abs = u => new URL(u, location.href).href;
+  p('l').textContent = l; p('l').hidden = !l; p('m').textContent = text; p('s').textContent = READING.includes(step) ? n : ''; p('e').disabled = !READING.includes(step) || !(S.count || S.unread);
+  if (p('f').dataset.f !== face) { p('f').dataset.f = face; p('f').src = abs(faceSrc(face)); p('h').src = abs(faceSrc(face, 1)); }
+}
+
+// ── 끝내기·보내기 ──
+let ack = null;
+function finish() {
+  const i = S.idle(performance.now()); if (i) took(i);
+  const r = S.result();
+  if (!r.students.length && !r.unread.length && !r.passed.length && !r.clash.length) { stopShare(); show('none'); return; }
+  if (r.passed.length || r.clash.length || r.unread.length) show('review'); else send();   // 확인할 것이 있으면 공유를 유지해 이어서 읽을 수 있게
+}
+function again() { stopShare(); S = BADetail.session(); last = null; autoFrom = seq; called = false; show('share'); }
+function toPlanner() {
+  if (navigator.userActivation && !navigator.userActivation.isActive) return;      // 자동으로 끝나면 새 창 열기가 막힘(보조 프로그램이 플래너를 앞으로 가져옴)
+     // 이미 있는 창을 이름으로 열면 그 창이 앞으로 나옴(답장을 받은 뒤의 focus()는 무시되므로 누른 순간에)
+  const o = window.opener;
+  try { if (!o || o.closed) return; if (!o.name) o.name = 'baGiftPlanner'; const w = window.open('', o.name); if (w && w !== o) w.close(); } catch (e) { console.warn(e); }
+}
+function send() {
+  stopShare(); show('send'); toPlanner();
+  const t = setTimeout(() => { ack = null; show('fail'); }, 3000);
+  ack = () => { clearTimeout(t); ack = null; show('done'); };
+  tell({ type: 'ba-student-scan', ...S.result() });
+}
+
+// ── 시작: 플래너에서 학생 이름 목록을 받고, 비교용 글꼴을 받음 ──
+let gotNames = null; const namesReady = new Promise(r => { gotNames = r; });
+addEventListener('message', e => {
+  if (!window.opener || e.source !== window.opener || location.protocol !== 'file:' && e.origin !== location.origin || !e.data) return;
+  if (e.data.type === 'ba-student-names' && Array.isArray(e.data.names) && e.data.names.length) { names = e.data.names.filter(n => typeof n === 'string'); gotNames(true); }
+  if (e.data.type === 'ba-student-scan-ok' && ack) ack();
+});
+async function start() {
+  show('wait'); tell({ type: 'ba-student-hello' });
+  if (!await Promise.race([namesReady, new Promise(r => setTimeout(() => r(false), 4000))])) { show('noplan'); return; }
+  try { await BAStudent.loadFont(); } catch (e) { console.warn(e); show('nofont'); return; }
+  S = BADetail.session(); show('mode');
+}
+start();
+</script>
+</body>
+</html>

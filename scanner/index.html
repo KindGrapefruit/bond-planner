@@ -6,7 +6,7 @@
      file:// 로 열어도 동작(캡처 캔버스는 같은 출처). dev\ 는 개발·검증용. -->
 <!-- v0.3: 아이콘으로 선물 판정(icons.js) → 칸 아래 이름, "선물만 보기", JSON에 key·id·name과 gifts{BondPlanner 키: 수량}. -->
 <!-- v0.4: 첫 실사용 캡처 반영(scan.js: 행 위치 맞춤·합치기 선물 판정 개선). -->
-<!-- v0.5: "보조 스크립트 사용" 체크박스(선택, 안내 전환만 — 웹과 스크립트는 통신하지 않음). 체크하면 scroll_helper.ahk 사용법·다운로드
+<!-- v0.5: "보조 스크립트 사용" 체크박스(선택, 안내 전환만 — 웹과 스크립트는 통신하지 않음). 체크하면 scan_helper.ahk 사용법·다운로드
      링크가 보이고 공유 시작 안내가 "F10"으로 바뀜. 체크 상태는 localStorage에 저장. 사용자 결정(12-23): A안 = 안내 전환. -->
 <!-- v0.6: 선물 플래너 연결(12-23). 플래너의 「선물 스캔」이 이 페이지를 ?planner=1로 열면 단계 안내(#wiz)만 보임:
      게임 창 공유 → 자동/수동 고르기 → 스캔 → 플래너로 결과 보내기(postMessage) → 창 닫기. ?planner 없이 열면 예전 그대로.
@@ -152,10 +152,10 @@
     <label title="Windows 전용 선택 기능"><input type="checkbox" id="helperChk"> 보조 스크립트 사용</label>
   </div>
   <div id="helperGuide" hidden>
-    <b>보조 스크립트로 자동 스캔</b> (선택 · Windows 전용) — <a href="scroll_helper.exe" download>scroll_helper.exe 받기</a> <span class="sub">(AutoHotkey가 있으면 <a href="scroll_helper.ahk" download>.ahk</a>도 가능)</span>
+    <b>보조 스크립트로 자동 스캔</b> (선택 · Windows 전용) — <a href="scan_helper.exe" download>scan_helper.exe 받기</a> <span class="sub">(AutoHotkey가 있으면 <a href="scan_helper.ahk" download>.ahk</a>도 가능)</span>
     <ol>
       <li>「게임 창 선택」으로 BlueArchive 창을 공유합니다.</li>
-      <li><code>scroll_helper.exe</code>를 실행합니다(처음엔 Windows가 "PC 보호" 경고를 띄울 수 있습니다 → 「추가 정보」 → 「실행」. 게임을 관리자 권한으로 켰다면 권한 확인창도 뜹니다 → 「예」). <b>게임 아이템 화면을 먼저 열어 두세요</b> — 실행하면 2초 뒤 스캔이 바로 시작됩니다.</li>
+      <li><code>scan_helper.exe</code>를 실행합니다(처음엔 Windows가 "PC 보호" 경고를 띄울 수 있습니다 → 「추가 정보」 → 「실행」. 게임을 관리자 권한으로 켰다면 권한 확인창도 뜹니다 → 「예」). <b>게임 아이템 화면을 먼저 열어 두세요</b> — 실행하면 2초 뒤 스캔이 바로 시작됩니다.</li>
       <li>스크립트가 필터를 「소모품 + 선물」로 바꾸고 맨 위부터 끝까지 내리며 멈춰 줍니다. 이 페이지는 멈출 때마다 자동 캡처합니다.</li>
       <li>목록 끝까지 내려가면 끝입니다(스크립트는 스스로 종료). 여기로 돌아와 결과를 확인하세요. 다시 스캔하려면 스크립트를 다시 실행합니다.</li>
     </ol>
@@ -614,16 +614,16 @@ function addImageFile(file) {
 }
 
 // ── v0.6: 플래너 연결(단계 안내) ──
-const HELPER_URL = 'scroll_helper.exe';         // 보조 프로그램(exe) 받는 주소(이 페이지와 같은 곳). 다른 사이트 주소면 바탕화면에 바로 저장하지 못하고 일반 다운로드가 될 수 있음
+const HELPER_URL = 'scan_helper.exe';         // 보조 프로그램(exe) 받는 주소(이 페이지와 같은 곳). 다른 사이트 주소면 바탕화면에 바로 저장하지 못하고 일반 다운로드가 될 수 있음
 // v0.11: 받은 파일이 원본인지 확인하는 값. exe를 다시 컴파일하면 bond_planner/tools/sync_scanner.ps1이 고침(손으로 고치지 말 것)
-const HELPER_SHA = '7AF597A447F1F43241C1B85D30F640B29D6D81EE19F1884C9555AE64231C9975';
+const HELPER_SHA = 'F3B54852EECE131A4EDBCD97DFD9CE0C1BF37AA88C33CBE9BC303A0668F68DA4';
 const HELPER_INFO = '<details class="hinfo"><summary>파일 확인 · 완전히 지우는 방법</summary>' +
   `<p><b>원본 확인</b>: PowerShell에서 <code>Get-FileHash 파일경로</code>를 실행한 값이 아래와 같으면 원본입니다.<br>SHA-256 <code>${HELPER_SHA}</code></p>` +
-  '<p><b>지우기</b>: 스캔이 끝나면 scroll_helper.exe를 지우셔도 됩니다. Windows에 등록된 실행 주소까지 지우려면 명령 프롬프트에서 아래를 실행해 주세요.<br><code>reg delete "HKCU\\Software\\Classes\\ba-gift-scan" /f</code></p></details>';
+  '<p><b>지우기</b>: 스캔이 끝나면 scan_helper.exe를 지우셔도 됩니다. Windows에 등록된 실행 주소까지 지우려면 명령 프롬프트에서 아래를 실행해 주세요.<br><code>reg delete "HKCU\\Software\\Classes\\ba-gift-scan" /f</code></p></details>';
 $('helperInfo').innerHTML = HELPER_INFO;
 // v0.11: 받는 쪽 주소. 웹에서는 같은 사이트의 플래너에만, file://로 열면 출처가 "null"이라 지정할 수 없어 '*'
 const POST_TO = location.protocol === 'file:' ? '*' : location.origin;
-const HELPER_PROTO = 'ba-gift-scan://start';    // scroll_helper.exe가 첫 실행 때 등록하는 주소
+const HELPER_PROTO = 'ba-gift-scan://start';    // scan_helper.exe가 첫 실행 때 등록하는 주소
 const HELPER_READY = 'baScan.helperReady';      // '1' = 자동 스캔을 끝까지 해 본 적 있음 → 다음부터 「자동」을 누르면 바로 실행
 const PLANNER_KEY = /^(sr\d+|ssr\d+|bq120|bq240|box)$/;   // 플래너에 칸이 있는 것(선물 상자 rbox·collab_burger는 없음)
 const FIRST = new URLSearchParams(location.search).has('first');   // 12-23 시험용: 플래너를 ?first=1로 열면 항상 처음 쓰는 사람처럼 저장 화면부터 보임
@@ -663,16 +663,16 @@ const GUIDE_SAY = {
     '다운로드 확인. 실행 전에 「게임 창 선택」을 먼저 눌러 주십시오.'],
   nolistA: ['process1', '어라? 아이템 화면이 안 보여요. 게임에서 아이템 인벤토리를 열면 바로 시작할게요! 시작되지 않으면 「자동 스캔 시작」을 눌러 주세요.', // 12-26 자동
     '아이템 화면이 확인되지 않습니다. 게임에서 아이템 인벤토리를 열면 바로 시작합니다. 시작되지 않으면 「자동 스캔 시작」을 눌러 주십시오.'],
-  nolistS: ['process1', '어라? 아이템 화면이 안 보여요. 게임에서 아이템 인벤토리를 먼저 열어 주세요! 그다음 받은 scroll_helper.exe를 실행해 주시면 바로 시작할게요.', // 12-26 자동, 방금 받음(직접 실행해야 함)
-    '아이템 화면이 확인되지 않습니다. 게임에서 아이템 인벤토리를 먼저 열어 주십시오. 그다음 받은 scroll_helper.exe를 실행하시면 바로 시작합니다.'],
+  nolistS: ['process1', '어라? 아이템 화면이 안 보여요. 게임에서 아이템 인벤토리를 먼저 열어 주세요! 그다음 받은 scan_helper.exe를 실행해 주시면 바로 시작할게요.', // 12-26 자동, 방금 받음(직접 실행해야 함)
+    '아이템 화면이 확인되지 않습니다. 게임에서 아이템 인벤토리를 먼저 열어 주십시오. 그다음 받은 scan_helper.exe를 실행하시면 바로 시작합니다.'],
   nolistM: ['process1', '어라? 아이템 화면이 안 보여요. 아이템 인벤토리를 열면 바로 읽기 시작할게요! 필터를 「소모품 + 선물」로 바꾸고, 맨 위부터 조금씩 멈추면서 내려 주세요.', // 12-26 수동. 게임에 가려지기 전에 할 일을 미리
     '아이템 화면이 확인되지 않습니다. 아이템 인벤토리를 열면 바로 읽기 시작합니다. 필터를 「소모품 + 선물」로 변경한 뒤, 맨 위부터 조금씩 멈추면서 내려 주십시오.'],
   mode: ['start', '어떤 방법으로 할까요? 자동은 보조 프로그램(약 1.8 MB)을 받아야 하고, 수동은 선생님이 직접 스크롤해 주셔야 해요!',
     '스캔 방법을 선택해 주십시오. 자동은 보조 프로그램(약 1.8 MB)이 필요합니다. 수동은 선생님이 직접 스크롤하셔야 합니다.'],
   helper: ['start', '「바탕화면에 다운로드」를 눌러 주세요! 스캔이 끝나면 지우셔도 괜찮아요.',
     '「바탕화면에 다운로드」를 눌러 주십시오. 스캔 후에는 삭제하셔도 문제없습니다.'],
-  run: ['start', '다운로드했어요! 받은 scroll_helper.exe를 실행해 주세요. 처음 한 번만 직접 실행해 주시면, 다음부터는 제가 바로 불러올게요!',
-    '다운로드 확인. 받은 scroll_helper.exe를 실행해 주십시오. 최초 1회만 수동 실행이 필요합니다. 이후에는 자동으로 호출합니다.'],
+  run: ['start', '다운로드했어요! 받은 scan_helper.exe를 실행해 주세요. 처음 한 번만 직접 실행해 주시면, 다음부터는 제가 바로 불러올게요!',
+    '다운로드 확인. 받은 scan_helper.exe를 실행해 주십시오. 최초 1회만 수동 실행이 필요합니다. 이후에는 자동으로 호출합니다.'],
   auto: ['process2', '보조 프로그램을 부르고 있어요. 브라우저에서 「열기」를 눌러 주세요! 안 켜지면 「다시 받기」를 눌러 주세요.',
     '보조 프로그램 호출 중. 브라우저에서 「열기」를 눌러 주십시오. 실행되지 않으면 「다시 받기」를 눌러 주십시오.'],
   launch: ['process2', '보조 프로그램을 부르고 있어요. 브라우저에서 「열기」를 눌러 주세요! 안 켜지면 「바탕화면에 다운로드」를 눌러 주세요.',
@@ -767,7 +767,7 @@ function wizShow(step, why) {
     w.innerHTML = '<h2>게임 화면을 확인하는 중…</h2>';
   } else if (step === 'nolist') {
     const auto = wiz.mode === 'auto';
-    w.innerHTML = (auto && wizSaved ? `<h2>3. 자동 스캔</h2><p>① 게임에서 <b>아이템 인벤토리</b>를 엽니다.<br>② 받은 <b>scroll_helper.exe</b>를 실행합니다(${wizSaved}).</p><p class="sub">먼저 실행했다면 인벤토리를 연 뒤 게임에서 F10을 눌러 주세요.</p>` : auto ? '<h2>3. 자동 스캔</h2><p><b>아이템 인벤토리</b>가 열리면 바로 시작합니다. 시작되지 않으면 아래 버튼을 눌러 주세요.</p>' : '<h2>3. 수동 스캔</h2><p><b>아이템 인벤토리</b>가 열리면 바로 읽기 시작합니다.</p>') +
+    w.innerHTML = (auto && wizSaved ? `<h2>3. 자동 스캔</h2><p>① 게임에서 <b>아이템 인벤토리</b>를 엽니다.<br>② 받은 <b>scan_helper.exe</b>를 실행합니다(${wizSaved}).</p><p class="sub">먼저 실행했다면 인벤토리를 연 뒤 게임에서 F10을 눌러 주세요.</p>` : auto ? '<h2>3. 자동 스캔</h2><p><b>아이템 인벤토리</b>가 열리면 바로 시작합니다. 시작되지 않으면 아래 버튼을 눌러 주세요.</p>' : '<h2>3. 수동 스캔</h2><p><b>아이템 인벤토리</b>가 열리면 바로 읽기 시작합니다.</p>') +
       '<p class="sub">게임 창이 최소화되어 있으면 화면을 읽을 수 없습니다. 다른 창을 골랐다면 아래에서 다시 선택해 주세요.</p>';
     const other = () => { stopShare(); wizShow('share'); startShare(); };
     wizActs(auto && !wizSaved ? [['자동 스캔 시작', () => wizMode('auto'), true], ['다른 창 선택', other]] : [['다른 창 선택', other, true], ['그래도 계속', () => wizMode(wiz.mode)]]);
@@ -790,7 +790,7 @@ function wizShow(step, why) {
       ? '<p>확인 창에 나오는 이름은 <b>BlueArchive 스캔 보조 프로그램</b>입니다. 열리면 2초 뒤 스캔이 시작됩니다.</p><p>확인 창이 뜨지 않으면 「자동 스캔 시작」을 눌러 주세요.</p>' +
         '<p class="sub">게임이 관리자 권한이면 Windows 확인창에서 「예」를 눌러 주세요.</p>'
       : '<p>화면을 대신 내려 주는 보조 프로그램을 <b>바탕화면에 저장</b>합니다.</p>' +
-        '<ol><li>「바탕화면에 다운로드」를 누르고 「저장」</li><li>바탕화면의 <b>scroll_helper.exe</b> 실행 → 2초 뒤 스캔 시작</li></ol>' +
+        '<ol><li>「바탕화면에 다운로드」를 누르고 「저장」</li><li>바탕화면의 <b>scan_helper.exe</b> 실행 → 2초 뒤 스캔 시작</li></ol>' +
         '<p class="sub">설치 과정 없는 파일 하나입니다. 다음에 이 페이지에서 바로 켤 수 있도록 Windows에 실행 주소(ba-gift-scan)만 등록합니다.<br>' +
         'Windows가 "PC 보호"를 띄우면 「추가 정보」 → 「실행」, 권한을 물으면 「예」를 눌러 주세요.</p>') +
       HELPER_INFO +
@@ -993,10 +993,10 @@ async function wizSave() {
   const say = (t, warn) => { const p = $('wSave'); if (p) { p.textContent = t; p.className = warn ? 'warn' : ''; } };   // 상태 줄은 캡처할 때마다 지워지므로 카드 안에 표시
   if (location.protocol === 'file:') { say('파일로 직접 연 페이지에서는 보조 프로그램을 받을 수 없습니다. 웹 주소(http)로 열어 주세요.', true); return; }
   const next = where => { wizSaved = where; if (wiz.step === 'auto') wizShow('auto'); else if (wiz.step === 'get') wizShow('share'); };   // 받았으면 실행 안내로(v0.15: 아직 공유 전이면 공유부터)
-  const plain = why => { const a = document.createElement('a'); a.href = HELPER_URL; a.download = 'scroll_helper.exe'; a.click(); next('다운로드 폴더'); say((why ? `바탕화면에 바로 저장하지 못했습니다(${why.name}: ${why.message}). ` : '') + '다운로드 폴더에 scroll_helper.exe를 받습니다. 받은 파일을 실행해 주세요.', !!why); };
+  const plain = why => { const a = document.createElement('a'); a.href = HELPER_URL; a.download = 'scan_helper.exe'; a.click(); next('다운로드 폴더'); say((why ? `바탕화면에 바로 저장하지 못했습니다(${why.name}: ${why.message}). ` : '') + '다운로드 폴더에 scan_helper.exe를 받습니다. 받은 파일을 실행해 주세요.', !!why); };
   if (!window.showSaveFilePicker) return plain();
   let file;
-  try { file = await showSaveFilePicker({ suggestedName: 'scroll_helper.exe', startIn: 'desktop' }); }
+  try { file = await showSaveFilePicker({ suggestedName: 'scan_helper.exe', startIn: 'desktop' }); }
   catch (e) { if (e.name === 'AbortError') say('저장이 취소되었습니다.', true); else plain(e); return; }
   try {
     say('받는 중…');
@@ -1010,7 +1010,7 @@ async function wizSave() {
 }
 function wizLaunch() {
   lastShotAt = Date.now(); if (wiz.step === 'auto') wizTell(helperReady() ? 'auto' : 'launch');
-  const p = $('wSave'); if (p && !helperReady()) { p.className = ''; p.textContent = '실행되지 않으면 바탕화면의 scroll_helper.exe를 직접 실행해 주세요.'; }   // 12-23 exe를 한 번도 실행한 적이 없으면 주소가 등록되지 않아 아무 반응이 없음
+  const p = $('wSave'); if (p && !helperReady()) { p.className = ''; p.textContent = '실행되지 않으면 바탕화면의 scan_helper.exe를 직접 실행해 주세요.'; }   // 12-23 exe를 한 번도 실행한 적이 없으면 주소가 등록되지 않아 아무 반응이 없음
   location.href = HELPER_PROTO;
 }   // 등록 안 된 주소면 브라우저가 무시함(이 페이지는 그대로)
 function wizProgress() {

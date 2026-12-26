@@ -1,4 +1,4 @@
-﻿; ◇ scroll_helper.ahk : 인벤토리 스캐너 보조 — 게임 리스트를 휠로 조금씩 내리며 멈춰 주는 스크립트 (AutoHotkey v1, 선택 기능)
+﻿; ◇ scan_helper.ahk : 인벤토리 스캐너 보조 — 게임 리스트를 휠로 조금씩 내리며 멈춰 주는 스크립트 (AutoHotkey v1, 선택 기능)
 ; v0.1: 테스트용. 웹 페이지(index.html)는 "화면이 멈추면 자동 캡처"이므로 서로 통신하지 않음.
 ;   F10 = 시작/중지, Ctrl+F10 = 종료. 브라우저에서 게임 창 공유를 켠 뒤 F10.
 ;   순서: 게임 창 활성화 → 리스트 맨 위로(휠 위) → [커서를 리스트 밖으로 빼고 대기 = 캡처] →
@@ -21,6 +21,18 @@
 ;       ② 16:9 끌기 위치를 아이템 위(가로 2/3)에서 목록 오른쪽 여백(가로 0.963)으로 → 끌기가 클릭으로 처리돼도 눌릴 아이템이 없음. 여백에서 안 움직이면 예전 위치로 한 번 더
 ; v0.10: v0.9 시험(16:9) — 끌기 2번 만에 끝남. 오른쪽 여백(0.963)은 스크롤 막대의 눌림 영역이라 목록이 아니라 막대가 끌림
 ;       (막대 중심이 커서를 놓은 높이로 약 4.5행 점프 → 두 번째 끌기는 같은 높이라 안 움직임 → 끝으로 판단). → 막대가 없는 왼쪽 여백(0.533)으로
+; v0.32: 학생 스캔은 게임 화면 폭이 1200보다 작으면 시작할 때 1280으로 키우고, 끝나거나 멈추거나 종료되면 원래 크기·위치로 되돌림(사용자 요청). 폭 818에서 28명만 읽고 31명을 못 읽었음
+;       크기는 게임이 있는 모니터의 작업 영역 안에서 비율을 지켜 정함(WinFit). 제목 표시줄은 그대로 둠. 1000도 안 되면 틀린 랭크를 읽을 수 있어 시작하지 않음. 선물 스캔은 그대로
+; v0.31: ① 학생 목록에 돋보기 검색이 걸려 있으면(돋보기 버튼이 파란색) 검색 칸의 X를 눌러 해제(사용자 요청). 검색 중에는 카드가 조금 내려가므로 첫 학생을 누르는 자리를 두 경우 모두 카드 안에 드는 곳으로
+;       ② 상세 화면에서 목록으로 나온 직후에는 화면 전환 중이라 필터 버튼이 눌리지 않았음(사용자 확인: 두 번째에 눌림) → 목록이 멈춘 뒤 1초 더 기다림(BackMs). 그래도 안 열리면 3초 대신 2초 뒤에 다시
+; v0.30: 파일 이름 scroll_helper → scan_helper(사용자 요청: 학생 스캔도 하므로 스크롤만 하는 프로그램이 아님). 동작은 v0.29와 같음. 웹의 받기 이름·주소, sync_scanner.ps1도 함께 바꿈
+; v0.29: 학생 목록을 휠로 맨 위로 올리던 단계를 뺌(사용자 확인: 필터를 초기화하면 걸린 필터가 없어도 바로 맨 위로 감). 휠의 튕김이 끝나기 전에 첫 학생을 눌러 클릭이 먹지 않고,
+;       튕기는 중에 빈 곳을 누르면 목록이 빈 자리에 멈춰 버렸음(게임 버그). 누르기 전에 목록이 멈췄는지도 확인
+; v0.28: ① 학생 스캔을 학생 목록에서 시작(사용자 요청) — 목록 화면 확인 → All 탭 → 필터 전체 초기화 → 맨 위로 → 왼쪽 맨 위 학생 누름 → 넘기기(Student_Open)
+;       상세 화면이 열려 있으면 목록으로 나가서 시작. 두 명 이상 읽은 뒤 멈췄다 이어 하는 경우만 보던 학생부터. 돋보기 검색은 필터 초기화로 풀리지 않음(사용자 확인) → 안내만(v0.31에서 자동 해제)
+;       ② 스캔 중 CapsLock 알림이 계속 뜨던 문제 — Send가 켜져 있는 CapsLock을 매번 껐다 켬 → SetStoreCapsLockMode, Off(CapsLock 상태를 바꾸지 않음)
+; v0.27: 학생 스캔 합침(사용자 결정) — 학생 스캐너(student.html)가 열려 있으면 필터·스크롤 대신 학생 상세 화면을 → 키로 넘김(Student_Run). 어느 쪽인지는 시작할 때 정함(StudentMode)
+;       선물 스캔의 순서와 조정값은 그대로
 ; v0.26: 스캔 도중 F10·Ctrl+F10으로 멈추면 스캐너 창을 앞으로 가져오고 종료(Stopped·ToScanner). 웹은 중단을 알 길이 없어 7초 넘게 "읽고 있어요"라고 했음 → 웹 v0.13이 창이 선택되는 것을 보고 바로 중단 처리
 ;       다시 시작은 스캐너의 「다시 스캔」으로만(예전: F10. 웹이 이미 끝낸 뒤면 헛돌았음). 게임 창을 벗어나 멈춘 경우는 창을 가져오지 않고 종료만
 ; v0.25: 목록을 끄는 도중 종료되면(Ctrl+F10, 새로 실행한 같은 스크립트가 닫을 때) 마우스 왼쪽 버튼이 눌린 채 남던 문제 — 종료할 때 버튼을 뗌(OnExit → ReleaseDrag)
@@ -47,7 +59,7 @@
 ; v0.11: 캡처 대기 3.5초 고정 → "리스트가 마지막으로 바뀐 뒤 1.5초"(WaitCapture). 웹 v0.7이 0.2초마다 확인해 멈춘 뒤 최대 0.8초에 캡처(실측)하므로 줄임.
 ;       게임을 켠 뒤 첫 스캔처럼 칸이 늦게 그려지면 그때부터 다시 1.5초를 기다림
 ;@Ahk2Exe-SetDescription BlueArchive 스캔 보조 프로그램
-;@Ahk2Exe-SetVersion 0.26.0.0
+;@Ahk2Exe-SetVersion 0.32.0.0
 ;@Ahk2Exe-AddResource *10 images\band\arona_start.png, ARONA_START
 ;@Ahk2Exe-AddResource *10 images\band\arona_process1.png, ARONA_PROCESS1
 ;@Ahk2Exe-AddResource *10 images\band\arona_process2.png, ARONA_PROCESS2
@@ -65,15 +77,33 @@ CoordMode, Pixel, Screen
 CoordMode, ToolTip, Screen
 SetDefaultMouseSpeed, 0
 SetMouseDelay, 1
+SetStoreCapsLockMode, Off   ; v0.28: 켜 두면 Send마다 CapsLock을 껐다 켜서 한글 입력기가 알림을 띄움(Cafe 2026-08-21과 같은 문제). 보내는 키가 방향키·휠뿐이라 꺼도 됨
+
+; v0.27: 선물 스캔인지 학생 스캔인지. 웹이 부르면 주소(ba-gift-scan://student)로, 직접 실행하면 열려 있는 스캐너 창으로 정함. 둘 다 열려 있으면 위에 있는 창
+Global StudentMode := false
+If InStr(A_Args[1], "student")
+    StudentMode := true
+Else If (A_Args[1] = "" && (StuWin := WinExist("BlueArchive 학생 스캐너"))) {
+    StudentMode := true
+    If (GiftWin := ScannerWin(true)) {
+        WinGet, Tops, List
+        Loop, %Tops% {
+            If (Tops%A_Index% = StuWin || Tops%A_Index% = GiftWin) {
+                StudentMode := (Tops%A_Index% = StuWin)
+                Break
+            }
+        }
+    }
+}
 
 ; v0.16: 단독 실행 막기. 첫 실행은 사용자가 직접 켜므로 실행 방법이 아니라 스캐너 창이 있는지로 판단
 If !ScannerWin() {
-    MsgBox, 262208, BlueArchive 스캔 보조 프로그램, 선물 플래너의 「선물 스캔」에서 쓰는 보조 프로그램입니다.`n스캐너 창이 열려 있지 않아 종료합니다., 10
+    MsgBox, 262208, BlueArchive 스캔 보조 프로그램, 선물 플래너의 「선물 스캔」·「학생 스캔」에서 쓰는 보조 프로그램입니다.`n스캐너 창이 열려 있지 않아 종료합니다., 10
     ExitApp
 }
 
 ; v0.8: 웹(ba-gift-scan://)에서 부를 수 있게 이 exe를 주소에 연결. 실행할 때마다 다시 써서 exe를 옮겨도 마지막 위치를 따라감
-;       받은 주소의 내용은 쓰지 않음(무엇으로 불러도 하는 일은 스캔 시작뿐)
+;       받은 주소의 내용은 쓰지 않음(무엇으로 불러도 하는 일은 스캔 시작뿐). v0.27: 선물·학생 중 어느 쪽인지 고르는 데만 씀
 If (A_IsCompiled) {
     RegWrite, REG_SZ, HKCU, Software\Classes\ba-gift-scan, , BlueArchive 스캔 보조 프로그램
     RegWrite, REG_SZ, HKCU, Software\Classes\ba-gift-scan, URL Protocol
@@ -107,6 +137,7 @@ Global DoneWin  := 0      ; v0.12: 스캔 결과가 뜬 브라우저 창
 Global DoneOld  := 0      ; v0.12: 시작할 때 이미 떠 있던 지난 결과 창(무시)
 Global Dragging := false  ; v0.25: 목록을 끄느라 왼쪽 버튼을 누르고 있는지
 OnExit("ReleaseDrag")
+OnExit("WinBack")          ; v0.32: 어떻게 끝나든 키운 게임 창을 되돌림
 Global BandHwnd := 0      ; v0.18: 안내 띠 창
 Global BandTone := "arona" ; v0.19: 띠 색 테마(arona · plana)
 Global BandCps  := 45     ; v0.23: 대사가 1초에 나오는 글자 수(웹 SAY_CPS와 같음)
@@ -129,6 +160,18 @@ Global F_X := {filter: 0.845, reset: 0.870, elph: 0.227, cons: 0.412, gift: 0.59
 Global F_Y43  := {filter: 0.118, reset: 0.295, row1: 0.423, row2: 0.491, ok: 0.746}
 Global F_Y169 := {filter: 0.158, reset: 0.227, row1: 0.398, row2: 0.488, ok: 0.829}
 
+; v0.28: 학생 목록 좌표. 목록은 위쪽 기준으로 붙어 있어 세로도 "창 폭"에 대한 비율(4:3·16:9 공통, 실측 1850×1388·1280×720). 필터 창의 버튼 자리는 아이템 필터와 같음(F_X·F_Y43·F_Y169)
+Global L_All   := {x: 0.312, y: 0.0897}   ; All 탭의 글자 왼쪽 빈 곳
+Global L_First := {x: 0.110, y: 0.260}    ; 왼쪽 맨 위 학생 카드. 카드 세로 = 평소 0.155~0.310, 검색 칸이 열려 있으면 0.202~0.355 → 둘 다 드는 자리(v0.31: 0.215 → 0.260)
+Global L_FindX := {x: 0.6727, y: 0.1563}  ; v0.31: 검색 칸 오른쪽 X
+Global BackMs  := 1000    ; v0.31: 상세 화면에서 목록으로 나온 뒤, 화면이 멈추고 나서 더 기다리는 시간(ms)
+
+; v0.32: 학생 스캔 때의 게임 화면 폭(px)
+Global FitW    := 1280    ; 키울 폭
+Global FitFrom := 1200    ; 이보다 작을 때만 키움
+Global FitMin  := 1000    ; 이보다 작으면 스캔하지 않음(student_detail.js의 MIN_W와 맞출 것)
+Global WinOld  := ""      ; 키우기 전 창 {id, x, y, w, h}와 키운 뒤 크기(fw, fh). 비어 있으면 되돌릴 것이 없음
+
 Global PanelMin := 0.07   ; v0.8: 리스트 자리에서 패널 바탕색이 차지하는 최소 비율(샘플 19장: 아이템 화면 0.13~0.16, 설정 창·학생 목록 0~0.024)
 
 ; v0.9: 게임이 더 높은 권한이면 여기서 관리자 권한으로 다시 실행(게임이 아직 안 켜져 있으면 F10으로 시작할 때 다시 확인)
@@ -143,7 +186,7 @@ Global StopTick := 0       ; v0.20: F10으로 멈춘 시각. 여러 번 눌러 �
 SetTimer, IdleCheck, 1000   ; v0.16
 ArrangeWins()
 Loop, 2 {
-    Band(Say("이제 시작할게요! 마우스는 그대로 두세요.", "곧 시작합니다. 마우스를 움직이지 말아 주십시오."), 3 - A_Index "초 뒤 시작 · F10 취소 · Ctrl+F10 종료", 0, "start")
+    Band(StudentMode ? Say("이제 시작할게요! 게임 창은 그대로 두세요.", "곧 시작합니다. 게임 창을 그대로 두어 주십시오.") : Say("이제 시작할게요! 마우스는 그대로 두세요.", "곧 시작합니다. 마우스를 움직이지 말아 주십시오."), 3 - A_Index "초 뒤 시작 · F10 취소 · Ctrl+F10 종료", 0, "start")
     end := A_TickCount + 1000
     While (Running && A_TickCount < end)   ; v0.20: 취소가 바로 되게
         Sleep, 30
@@ -218,6 +261,8 @@ Scan_Run() {
         Band(Say("게임 창을 못 띄웠어요. 게임 화면을 한 번 눌러 주세요!", "게임 창을 띄우지 못했습니다. 게임 화면을 눌러 주십시오."), "게임 화면을 누른 뒤 F10", 3000)
         Return
     }
+    If (StudentMode)      ; v0.27
+        Return Student_Run()
     hwnd := WinExist(GameSel)
     DoneWin := 0, DoneOld := 0
     DoneOld := FindDone()
@@ -320,7 +365,10 @@ Scan_Run() {
 }
 
 ; v0.16: 스캐너 창(최소화 포함). 제목은 스캐너 index.html의 <title>과 wizShow가 정함 — 바꾸면 함께 고칠 것
-ScannerWin() {
+; v0.27: 학생 스캔이면 학생 스캐너 창(student.html의 <title>). gift = 항상 선물 스캐너 창
+ScannerWin(gift := false) {
+    If (StudentMode && !gift)
+        Return WinExist("BlueArchive 학생 스캐너") + 0
     id := WinExist("BlueArchive 인벤토리 스캐너")
     Return (id ? id : WinExist("스캔 확인 필요 · BlueArchive")) + 0   ; 없으면 "0x0" 글자 대신 숫자 0
 }
@@ -329,7 +377,7 @@ ScannerWin() {
 ArrangeWins() {
     If !WinExist(GameSel)
         Return
-    For i, sel in ["Blue Archive 선물 플래너 ahk_class Chrome_WidgetWin_1", "BlueArchive 인벤토리 스캐너 ahk_class Chrome_WidgetWin_1", GameSel] {
+    For i, sel in ["Blue Archive 선물 플래너 ahk_class Chrome_WidgetWin_1", (StudentMode ? "BlueArchive 학생 스캐너" : "BlueArchive 인벤토리 스캐너") " ahk_class Chrome_WidgetWin_1", GameSel] {
         id := WinExist(sel)
         If (!id)
             Continue
@@ -371,11 +419,12 @@ ProcLevel(hProc) {
 }
 
 RunAsAdmin() {
+    arg := StudentMode ? "student" : "start"      ; v0.27: 다시 실행돼도 같은 쪽을 스캔
     ; v0.7: exe로 컴파일하면 A_AhkPath는 AHK 설치 경로(없으면 빈 값)라 exe 자신을 다시 실행
     If (A_IsCompiled)
-        Run, *RunAs "%A_ScriptFullPath%", , UseErrorLevel
+        Run, *RunAs "%A_ScriptFullPath%" %arg%, , UseErrorLevel
     Else
-        Run, *RunAs "%A_AhkPath%" "%A_ScriptFullPath%", , UseErrorLevel
+        Run, *RunAs "%A_AhkPath%" "%A_ScriptFullPath%" %arg%, , UseErrorLevel
     ExitApp
 }
 
@@ -736,6 +785,341 @@ ToScanner() {
     Dragging := false
     If (id := ScannerWin())
         WinActivate, ahk_id %id%
+}
+
+; ── v0.27: 학생 스캔(학생 상세 화면을 → 키로 넘기기) ──
+; 스캐너(student.html)가 한 명을 읽을 때마다 창 제목의 [순번]을 올림 → 오르면 바로 다음 학생으로. "[순번 끝]" = 한 바퀴
+;   게임의 상세 화면은 좌우 방향키로 넘어감(사용자 확인 12-27). 시험용 dev\student_next.ahk로 257명을 206초에 한 바퀴(다시 누름 0번)
+Student_Run() {
+    hwnd := WinExist(GameSel), seq := StudentSeq(over)
+    If (seq < 0) {
+        Band(Say("스캐너 창에서 「게임 창 선택」을 먼저 눌러 주세요!", "스캐너 창에서 「게임 창 선택」을 먼저 눌러 주십시오."), "게임 창을 공유한 뒤 F10", 6000)
+        Return
+    }
+    If !Student_Open(hwnd, seq, over)          ; v0.28: 목록에서 첫 학생까지
+        Return
+    Band(StudentLine(), "F10 중지")
+    n := 0, miss := 0
+    Loop, 900 {                  ; 안전장치: 두 바퀴 넘게는 돌지 않음
+        If (over)
+            StudentFinish(n)
+        If (!Running || !WinActive("ahk_id " hwnd))
+            Return StudentStop()
+        SendEvent, {Right down}
+        Sleep, 50
+        SendEvent, {Right up}
+        If StudentWait(hwnd, seq, over, 2000) {
+            n++, miss := 0
+            If (Mod(n, 5) = 0)
+                Band(StudentLine(), n "명 넘김 · F10 중지")      ; 대사가 같으면 작은 글씨만 바뀜
+            Continue
+        }
+        If (++miss >= 4) {       ; 네 번 눌러도 안 읽힘: 상세 화면이 아니거나 다른 창이 떠 있음
+            If (!Running || !WinActive("ahk_id " hwnd))
+                Return StudentStop()
+            Band(Say("어라? 다음 학생이 안 읽혀요. 게임 화면을 확인해 주세요!", "다음 학생이 판독되지 않습니다. 게임 화면을 확인해 주십시오."), "학생 상세 화면을 연 뒤 F10", 6000)
+            Return
+        }
+    }
+    StudentStop()
+}
+
+; v0.32: 게임 화면이 작으면 키움. 처음 크기·위치는 WinOld에 기억. true = 읽을 수 있는 크기
+WinFit(hwnd) {
+    GetClient(hwnd, x, y, cw, ch)
+    WinGet, mm, MinMax, ahk_id %hwnd%
+    If (cw >= FitFrom || mm = 1 || cw <= 0 || ch <= 0)
+        Return cw >= FitMin
+    Band(Say("게임 창을 읽기 좋은 크기로 맞출게요! 끝나면 되돌려 놓을게요.", "게임 창을 판독에 맞는 크기로 조정합니다. 완료 후 원래대로 되돌립니다."), "F10 중지")
+    WinGetPos, ox, oy, ow, oh, ahk_id %hwnd%
+    ; 게임이 있는 모니터의 작업 영역(작업 표시줄 제외)
+    VarSetCapacity(mi, 40, 0), NumPut(40, mi, 0, "UInt")
+    mon := DllCall("MonitorFromWindow", "Ptr", hwnd, "UInt", 2, "Ptr")
+    If !DllCall("GetMonitorInfo", "Ptr", mon, "Ptr", &mi)
+        Return cw >= FitMin
+    L := NumGet(mi, 20, "Int"), T := NumGet(mi, 24, "Int"), R := NumGet(mi, 28, "Int"), B := NumGet(mi, 32, "Int")
+    fx := ow - cw, fy := oh - ch         ; 테두리·제목 표시줄
+    ratio := GameRatio(hwnd), k := (ratio = "4:3") ? 3 / 4 : (ratio = "16:9") ? 9 / 16 : ch / cw
+    nw := Min(FitW, R - L - fx, Floor((B - T - fy) / k)), nh := Round(nw * k)
+    If (nw <= cw)                        ; 모니터가 좁아 더 키울 수 없음
+        Return cw >= FitMin
+    nx := Max(L, Min(ox, R - nw - fx)), ny := Max(T, Min(oy, B - nh - fy))
+    If (!WinOld || WinOld.id != hwnd)    ; 멈췄다가 F10으로 다시 시작해도 맨 처음 것을 지킴
+        WinOld := {id: hwnd, x: ox, y: oy, w: ow, h: oh}
+    Loop, 2 {
+        DllCall("SetWindowPos", "Ptr", hwnd, "Ptr", 0, "Int", nx, "Int", ny, "Int", nw + fx, "Int", nh + fy, "UInt", 0x14)   ; 순서·포커스는 그대로
+        go := Wait(700, hwnd)            ; 게임이 화면을 다시 그리고, 스캐너가 새 크기로 읽을 때까지
+        WinGetPos, , , fw, fh, ahk_id %hwnd%
+        WinOld.fw := fw, WinOld.fh := fh
+        GetClient(hwnd, x, y, cw, ch)
+        If (!go || Abs(cw - nw) <= 2)
+            Break
+    }
+    If (!go)
+        Return false
+    WaitStable(hwnd, sig)
+    Band(Say("크기를 맞췄어요! 이제 화면을 확인할게요.", "크기 조정 완료. 화면을 확인합니다."), "F10 중지")
+    Return cw >= FitMin
+}
+
+; v0.32: 키웠던 게임 창을 처음 크기·위치로. 그사이 사용자가 크기를 바꿨으면 그대로 둠(끝낼 때마다 불리므로 값을 돌려주지 말 것 — OnExit에서 0이 아니면 종료가 취소됨)
+WinBack() {
+    If !IsObject(WinOld)
+        Return
+    o := WinOld, WinOld := "", id := o.id
+    If !WinExist("ahk_id " id)
+        Return
+    WinGet, mm, MinMax, ahk_id %id%
+    WinGetPos, , , w, h, ahk_id %id%
+    If (mm != 0 || Abs(w - o.fw) > 2 || Abs(h - o.fh) > 2)
+        Return
+    DllCall("SetWindowPos", "Ptr", id, "Ptr", 0, "Int", o.x, "Int", o.y, "Int", o.w, "Int", o.h, "UInt", 0x14)
+}
+
+; v0.28: 학생 목록에서 첫 학생의 상세 화면까지 염. true = 넘길 준비가 됨
+Student_Open(hwnd, ByRef seq, ByRef over) {
+    DoneWin := 0, DoneOld := 0
+    DoneOld := FindDone()                ; Wait가 지난 선물 스캔의 결과 창을 "끝"으로 보지 않게
+    If !WinFit(hwnd) {                   ; v0.32
+        If (!Running || !WinActive("ahk_id " hwnd))
+            StudentStop()
+        GetClient(hwnd, x, y, w, h)
+        If (GameRatio(hwnd) = "4:3")
+            Band(Say("화면이 좁아서 창을 충분히 못 키웠어요. 게임을 16:9로 바꿔 주세요!", "화면이 좁아 창을 충분히 키우지 못했습니다. 게임을 16:9로 변경해 주십시오."), "가로 폭 " FitMin " 이상 필요 · 지금 " w " · 바꾼 뒤 F10", 8000)
+        Else
+            Band(Say("게임 창을 충분히 못 키웠어요. 창을 직접 키워 주세요!", "게임 창을 충분히 키우지 못했습니다. 창을 직접 키워 주십시오."), "가로 폭 " FitMin " 이상 필요 · 지금 " w " · 키운 뒤 F10", 8000)
+        Return false
+    }
+    Loop, 15 {                           ; 창이 막 앞으로 나왔을 수 있어 최대 3초
+        onList := IsStudentList(hwnd), seq := StudentSeq(over)
+        If (onList || seq > 0 || !Wait(200, hwnd))
+            Break
+    }
+    If (!Running || !WinActive("ahk_id " hwnd))
+        StudentStop()
+    If (!onList && seq >= 2)             ; 멈췄다가 이어 하는 경우: 보던 학생부터
+        Return true
+    If (!onList && seq = 1 && HasBack(hwnd)) {      ; 상세 화면이 열려 있음 → 목록으로
+        LockMouse(true)
+        ClickAt(hwnd, 0.044, WY(hwnd, 0.029))
+        LockMouse(false)
+        onList := WaitList(hwnd, 4000)
+        If (onList)                      ; v0.31: 전환이 끝나기 전에 누르면 먹지 않음
+            WaitStable(hwnd, sig), Wait(BackMs, hwnd)
+    }
+    If (!onList) {
+        If (!Running || !WinActive("ahk_id " hwnd))
+            StudentStop()
+        Band(Say("어라? 학생 목록이 안 보여요. 게임에서 학생 목록을 열어 주세요!", "학생 목록이 확인되지 않습니다. 게임에서 학생 목록을 열어 주십시오."), "학생 목록을 연 뒤 F10", 6000)
+        Return false
+    }
+
+    Band(Say("필터와 검색을 풀고 첫 학생부터 시작할게요!", "필터와 검색을 초기화하고 첫 학생부터 시작합니다."), "마우스 잠금 중 · F10 중지")
+    LockMouse(true)
+    ok := StudentFilter(hwnd)
+    LockMouse(false)
+    If (!Running || !WinActive("ahk_id " hwnd))
+        StudentStop()
+    If (!ok || !WaitList(hwnd, 4000)) {
+        If (!Running || !WinActive("ahk_id " hwnd))
+            StudentStop()
+        Band(Say("어라? 필터를 못 풀었어요. 설정 창이 열려 있으면 닫아 주세요!", "필터를 초기화하지 못했습니다. 설정 창이 열려 있으면 닫아 주십시오."), "학생 목록을 연 뒤 F10", 6000)
+        Return false
+    }
+
+    ; v0.29: 맨 위로 올리지 않음 — 필터 초기화가 목록을 맨 위로 보냄. 휠을 굴리면 튕김 때문에 아래 클릭이 먹지 않음
+    Loop, 2 {                            ; 첫 학생. 목록이 그대로면 한 번 더
+        If !WaitStable(hwnd, sig)        ; v0.29: 목록이 움직이는 중이면 멈출 때까지(최대 StableMax)
+            StudentStop()
+        seq := StudentSeq(over)
+        LockMouse(true)
+        ClickAt(hwnd, L_First.x, WY(hwnd, L_First.y))
+        MoveOut(hwnd)
+        LockMouse(false)
+        If StudentWait(hwnd, seq, over, 5000)
+            Return true
+        If (!Running || !WinActive("ahk_id " hwnd))
+            StudentStop()
+        If !IsStudentList(hwnd)
+            Break
+    }
+    Band(Say("어라? 첫 학생이 안 읽혀요. 게임 화면을 확인해 주세요!", "첫 학생이 판독되지 않습니다. 게임 화면을 확인해 주십시오."), "학생 목록을 연 뒤 F10", 6000)
+    Return false
+}
+
+; All 탭 → (v0.31: 검색 해제) → 필터 창 → 필터 탭 → 전체 초기화 → 확인. 마우스 잠금은 부른 쪽에서
+StudentFilter(hwnd) {
+    Loop, 2 {
+        If AllTab(hwnd)
+            Break
+        ClickAt(hwnd, L_All.x, WY(hwnd, L_All.y))
+        If !Wait(500, hwnd)
+            Return false
+    }
+    If !AllTab(hwnd)
+        Return false
+    Loop, 2 {                            ; v0.31: 돋보기 검색 해제(필터 초기화로는 안 풀림)
+        If !HasSearch(hwnd)
+            Break
+        ClickAt(hwnd, L_FindX.x, WY(hwnd, L_FindX.y))
+        If !Wait(600, hwnd)
+            Return false
+    }
+    ratio := GameRatio(hwnd)
+    If (ratio = "")                      ; 4:3·16:9가 아니면 필터 창의 버튼 자리를 모름 → 그대로 진행
+        Return true
+    Y := (ratio = "4:3") ? F_Y43 : F_Y169
+    Loop, 2 {
+        ClickAt(hwnd, F_X.filter, Y.filter)
+        If (opened := WaitOkBtn(hwnd, Y.ok, true, 2000))
+            Break
+        If (!Wait(50, hwnd) || !IsStudentList(hwnd))
+            Break
+    }
+    If (!opened || !Wait(300, hwnd))
+        Return false
+    ClickAt(hwnd, 0.114, (ratio = "4:3") ? 0.287 : 0.215)     ; 왼쪽 「필터」 탭(「정렬」이 열려 있을 수 있음)
+    If !Wait(250, hwnd)
+        Return false
+    Loop, 2 {                            ; 두 번 눌러도 결과가 같음
+        ClickAt(hwnd, F_X.reset, Y.reset)
+        If !Wait(300, hwnd)
+            Return false
+    }
+    Loop, 2 {
+        ClickAt(hwnd, F_X.ok, Y.ok)
+        If WaitOkBtn(hwnd, Y.ok, false, 2000)
+            Return Wait(800, hwnd)       ; 목록 다시 그리기
+        If !Wait(50, hwnd)
+            Return false
+    }
+    Return false
+}
+
+; 창 폭 비율로 적은 세로 자리 → 창 높이 비율(ClickAt용)
+WY(hwnd, r) {
+    GetClient(hwnd, x, y, w, h)
+    Return h > 0 ? r * w / h : 0
+}
+
+; 창 폭 비율로 적은 점들이 정한 색인지. pts = [[가로, 세로, R, G, B], …] → 맞은 개수
+ColorHits(hwnd, pts, tol) {
+    GetClient(hwnd, x, y, w, h)
+    If (w <= 0 || h <= 0)
+        Return 0
+    s := Snap(x, y, w, h), n := 0
+    For i, p in pts {
+        c := DllCall("GetPixel", "Ptr", s.dc, "Int", Round(w * p[1]), "Int", Round(w * p[2]), "UInt")   ; 0x00BBGGRR
+        If (Abs((c & 0xFF) - p[3]) <= tol && Abs((c >> 8 & 0xFF) - p[4]) <= tol && Abs((c >> 16 & 0xFF) - p[5]) <= tol)
+            n++
+    }
+    SnapFree(s)
+    Return n
+}
+
+; 학생 목록 화면인지: 목록 왼쪽 여백 5점 + 바깥 테두리 2점 + 정렬 버튼 2점이 모두 맞을 때(어느 탭이든)
+;   안내 띠(Band)가 왼쪽 위(가로 0.02~0.49, 세로 0.034~0.144)를 덮으므로 그 안의 점은 쓰지 말 것. 카드 왼쪽 위의 압정이 가로 0.033~0.065를 덮는 것도 피함
+IsStudentList(hwnd) {
+    pts := [[0.0245, 0.16, 242, 252, 253], [0.0305, 0.20, 242, 252, 253], [0.0245, 0.28, 242, 252, 253], [0.0305, 0.33, 242, 252, 253], [0.0245, 0.40, 242, 252, 253]
+          , [0.72, 0.0897, 244, 245, 246], [0.74, 0.0897, 244, 245, 246], [0.017, 0.20, 106, 162, 189], [0.017, 0.30, 106, 162, 189]]
+    Return ColorHits(hwnd, pts, 12) = 9
+}
+; All 탭이 골라져 있는지: STRIKER·SPECIAL 탭의 빈 곳이 둘 다 밝은 색(All 탭 자체는 안내 띠에 가려짐)
+AllTab(hwnd) {
+    Return ColorHits(hwnd, [[0.505, 0.0897, 232, 243, 246], [0.527, 0.0897, 232, 243, 246]], 12) = 2
+}
+; v0.31: 돋보기 검색이 걸려 있는지(돋보기 버튼의 글자 양옆이 파란색 + 검색 칸이 흰색)
+HasSearch(hwnd) {
+    Return ColorHits(hwnd, [[0.641, 0.0897, 22, 134, 246], [0.675, 0.0897, 22, 134, 246], [0.645, 0.156, 255, 255, 255], [0.360, 0.156, 255, 255, 255]], 15) = 4
+}
+; 왼쪽 위 뒤로 가기 버튼(남색 동그라미)이 있는지
+HasBack(hwnd) {
+    Return ColorHits(hwnd, [[0.044, 0.018, 71, 99, 151], [0.044, 0.040, 71, 99, 152]], 12) = 2
+}
+
+WaitList(hwnd, ms) {
+    end := A_TickCount + ms
+    Loop {
+        If IsStudentList(hwnd)
+            Return Wait(200, hwnd)
+        If (A_TickCount > end || !Wait(100, hwnd))
+            Return false
+    }
+}
+
+StudentLine() {
+    Return Say("열심히 읽고 있어요! 게임 창은 잠시만 그대로 두세요.", "스캔 진행 중. 게임 창을 그대로 두어 주십시오.")
+}
+
+; 스캐너 창 제목의 순번. 읽는 중이 아니면 -1. over = 한 바퀴를 다 돌았는지
+StudentSeq(ByRef over) {
+    over := false, id := ScannerWin()
+    If (!id)
+        Return -1
+    WinGetTitle, t, ahk_id %id%
+    If !RegExMatch(t, "O)스캐너[^\[]*\[(\d+)( 끝)?\]", m)
+        Return -1
+    over := (m.Value(2) != "")
+    Return m.Value(1) + 0
+}
+
+; 순번이 오를 때까지 기다림. 올랐으면 true
+StudentWait(hwnd, ByRef seq, ByRef over, ms) {
+    end := A_TickCount + ms
+    While (A_TickCount < end) {
+        If !ScannerWin()         ; 스캔 중에 스캐너 창을 닫음 = 취소
+            ExitApp
+        now := StudentSeq(over)
+        If (now > seq) {
+            seq := now
+            Return true
+        }
+        If (now < 0) {           ; 스캐너에서 「스캔 끝내기」를 누름·공유가 끊김
+            Running := false
+            Return false
+        }
+        If (!Running || !WinActive("ahk_id " hwnd))
+            Return false
+        Sleep, 20
+    }
+    Return false
+}
+
+; 한 바퀴 끝. 스캐너가 결과를 보낼 때까지(최대 5초) 기다렸다가, 확인할 것이 있으면 스캐너, 없으면 플래너를 앞으로
+StudentFinish(n) {
+    Band(Say("한 바퀴 다 돌았어요! 수고하셨어요, 선생님!", "한 바퀴를 모두 확인했습니다. 수고하셨습니다, 선생님."), n "명 넘김 · 결과 창으로 돌아갑니다", 0, "comp")
+    end := A_TickCount + 5000
+    While (StudentSeq(over) >= 0 && A_TickCount < end)
+        Sleep, 50
+    Sleep, 300
+    If IsObject(WinOld) {               ; v0.32: 결과 창으로 가기 전에 되돌리고, 띠도 새 자리로
+        WinBack()
+        Band(BandCur.line, BandCur.sub, 0, "comp")
+    }
+    If WinActive(GameSel) {
+        id := ScannerWin(), t := ""
+        If (id)
+            WinGetTitle, t, ahk_id %id%
+        If !InStr(t, "확인 필요")
+            id := WinExist("Blue Archive 선물 플래너 ahk_class Chrome_WidgetWin_1")
+        If (id)
+            WinActivate, ahk_id %id%
+    }
+    Sleep, 1500
+    ExitApp
+}
+
+; 중간에 멈춤. 게임 창을 벗어난 것이면 그 창을 가리지 않음
+StudentStop() {
+    WinBack()                            ; v0.32
+    If (Running)
+        Band(Say("게임 창을 벗어나서 멈췄어요!", "게임 창을 벗어나 중단했습니다."), "이어서 하려면 스캐너 창에서 「자동 넘기기 시작」", 0, "process1")
+    Else {
+        ToScanner()
+        Band(Say("멈췄어요! 스캐너 창을 확인해 주세요.", "중단했습니다. 스캐너 창을 확인해 주십시오."), "이어서 하려면 스캐너 창에서 「자동 넘기기 시작」", 0, "process1")
+    }
+    Sleep, 3500
+    ExitApp
 }
 
 ; ── v0.18: 게임 위 안내 띠 ──
