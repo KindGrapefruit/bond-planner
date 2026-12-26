@@ -309,7 +309,10 @@
         for (let g = 0; g < G; g++) { const k = cnt[g * O + s]; if (k > 0) gifts.push({ kind: types[g].kind, idx: types[g].idx, n: k, xp: types[g].xp[s] }); }
         gifts.sort((a, b) => b.xp * b.n - a.xp * a.n);
         const gain = c.f(A[s]);
-        return { from: c.rank, to: c.finalRank(A[s]), cap: c.cap, gain, wgain: gain * W[s], xpAdded: A[s], leftover: c.leftover(A[s]), gifts };
+        // 12/27: 받은 선물이 없는 이유(결과 카드 문구). cap = 이미 상한, none = 기준에 맞는 보유 선물이 없음, short = 있지만 다 줘도 랭크업에 모자람, low = 다른 학생에게 먼저 감
+        const avail = types.reduce((a, t) => a + (t.ok[s] ? t.count * t.xp[s] : 0), 0);
+        const why = gifts.length ? '' : !c.need.length ? 'cap' : !avail ? 'none' : avail < c.need[0] ? 'short' : 'low';
+        return { why, from: c.rank, to: c.finalRank(A[s]), cap: c.cap, gain, wgain: gain * W[s], xpAdded: A[s], leftover: c.leftover(A[s]), gifts };
       }),
       crafted, keysUsed: crafted,
       materials: [], unused: []

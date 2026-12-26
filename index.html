@@ -250,6 +250,15 @@ html{scroll-padding-bottom:96px}
 .rc ul{margin:0;padding:0;list-style:none;display:grid;gap:3px;font-size:14px}
 .rc li{display:flex;justify-content:space-between;gap:8px}
 .rc li span:last-child{white-space:nowrap;color:var(--soft)}
+/* 12/27 「선물 완료」: 버튼은 카드 맨 아래(같은 줄 카드끼리 높이가 맞음). 완료하면 버튼 줄만 빼고 흐리게 */
+.rc{grid-template-rows:auto auto auto 1fr auto;align-content:stretch}
+.rc ul{align-content:start}
+.rc .ft{display:flex;justify-content:flex-end}
+.rc .dn{min-height:38px;padding:4px 16px;font-size:14px;font-weight:700;border-color:var(--blue);color:var(--blue-d)}
+.rc li .nog{white-space:normal}
+:root:not([data-tone=plana]) .tp,:root[data-tone=plana] .ta{display:none}
+.rc.given>:not(.ft){opacity:.45}
+.rc.given .dn{border-color:var(--line);color:var(--soft)}
 .note{border-left:5px solid var(--halo);background:var(--card);padding:10px 14px;border-radius:6px;margin-top:14px;font-size:15px}
 .scroll{overflow-x:auto}
 table{border-collapse:collapse;width:100%;font-size:14px;margin-top:10px}
@@ -655,7 +664,7 @@ function triTransition(mid) {
     Promise.all(out).then(() => box.remove(), () => box.remove());
   }, () => { box.remove(); mid(false); });
 }
-function save() { try { localStorage.setItem(STORE, JSON.stringify(Object.assign({}, state, { result: null }))); } catch (e) {} }
+function save() { try { localStorage.setItem(STORE, JSON.stringify(state)); } catch (e) {} } // 12/27: 새로고침해도 「선물 완료」를 이어서 누를 수 있게 결과도 저장(예전엔 result: null)
 function load(d) {
   let s = d && d.stus ? d : null;
   if (!s) try { s = JSON.parse(localStorage.getItem(STORE)); } catch (e) {}
@@ -665,7 +674,8 @@ function load(d) {
   // 예전 저장값: 공통 목표 스탯(state.stat) → 학생별 스탯
   for (const s of state.stus) { const ok = statsOf(byName.get(s.n)); if (!ok.includes(s.stat)) s.stat = ok.includes(state.stat) ? state.stat : ok[0]; }
   delete state.stat;
-  if (state.result && !(state.result.stus || []).every(s => s.stat)) state.result = null;
+  const R = state.result; // 12/27: 저장된 결과가 깨졌거나 지금 데이터에 없는 학생이 있으면 버림
+  if (R && !(Array.isArray(R.stus) && R.res && Array.isArray(R.res.students) && R.res.students.length === R.stus.length && R.stus.every(s => s && s.stat && byName.has(s.n)))) state.result = null;
 }
 
 // ---------- 학생 ----------
@@ -840,15 +850,21 @@ function buildInput() {
   const inv = { sr: GL.sr.map(g => state.inv[g.key] | 0), ssr: GL.ssr.map(g => state.inv[g.key] | 0), bq120: state.inv.bq120 | 0, bq240: state.inv.bq240 | 0, box: state.inv.box | 0, key: 0 }; // key 0 = 합성 안 함(기동석 입력 제거)
   return { students, inv, srBase: minLv() === 3 ? 40 : 20, best: isBest() };
 }
-let worker = null;
-// 12/26(사용자 요청): 진행 숫자가 오를 때마다 분자를 중심으로 클릭 이펙트 + Cartoon_02 13%. 앞 소리가 남아 있으면 끊고 새로 냄
-let countSe = null;
+// 12/26(사용자 요청): 진행 숫자가 오를 때마다 분자를 중심으로 클릭 이펙트 + Cartoon_02 13%
+// 12/27: 동시 계산으로 숫자가 몰려 오르므로 이펙트는 한꺼번에, 소리(약 0.22초)는 끊지 않고 하나씩 이어서 냄. 계산이 끝나면 남은 소리는 버리고 완료음
+let countSe = null, countQ = 0;
+function countPlay() {
+  if (countSe || !countQ) return;
+  countQ--;
+  const a = countSe = snd(SE_CLICK, .13), next = () => { if (countSe === a) { countSe = null; countPlay(); } };
+  a.addEventListener('ended', next); a.play().catch(next);
+}
 function countUp(i, runs) {
   const pre = '계산 중… ', el = $('status'), r = document.createRange();
   el.textContent = `${pre}${i}/${runs}회`;
   r.setStart(el.firstChild, pre.length); r.setEnd(el.firstChild, pre.length + String(i).length);
   const b = r.getBoundingClientRect(); clickFx(b.left + b.width / 2, b.top + b.height / 2);
-  if (i < runs && !HaloLP.playing()) { if (countSe) countSe.pause(); countSe = snd(SE_CLICK, .13); countSe.play().catch(() => {}); } // 마지막 회는 완료음이 바로 나므로 뺌, BGM이 나오는 중에도 뺌(사용자 요청)
+  if (i < runs && !HaloLP.playing()) { countQ++; countPlay(); } // 마지막 회는 완료음이 바로 나므로 뺌, BGM이 나오는 중에도 뺌(사용자 요청)
 }
 function run() {
   if (!state.stus.length) { $('status').textContent = '학생을 먼저 추가하세요.'; seErr(); return; }
@@ -858,31 +874,39 @@ function run() {
   const iv = input.inv;
   if (![...iv.sr, ...iv.ssr, iv.bq120, iv.bq240, iv.box].some(n => n > 0)) { $('status').textContent = '보유 선물 수량을 먼저 입력하세요.'; seErr(); return; }
   const runs = RUNS, opts = { ms: 600 }; // 랭크를 못 올리는 선물은 항상 남김(solver)
-  const snap = { stus: JSON.parse(JSON.stringify(activeStus())) };
+  const snap = { stus: JSON.parse(JSON.stringify(activeStus())), inv: Object.assign({}, state.inv), done: {}, fresh: [] }; // 12/27: inv = 계산할 때의 수량(겹침 표용), done·fresh = 「선물 완료」(giveDone)
   $('run').disabled = true; $('status').textContent = '계산 중…';
   // 12/20: 결과는 전환 이펙트가 화면을 덮은 사이에 그리고 바로 이동(덮지 못하면 예전처럼 부드럽게 스크롤)
   // 12/23(사용자 요청): 계산이 끝나면 효과음(스캔 시작과 같은 소리). 전환 이펙트와 동시에 재생, 소리가 막혀도 결과는 그대로 표시
-  const done = res => { seHalf(SE_START); $('run').disabled = false; $('status').textContent = ''; state.result = Object.assign({ res }, snap); triTransition(covered => { render(); $('out').scrollIntoView({ behavior: covered ? 'instant' : 'smooth', block: 'start' }); }); };
+  const done = res => { countQ = 0; seHalf(SE_START); $('run').disabled = false; $('status').textContent = ''; state.result = Object.assign({ res }, snap); save(); triTransition(covered => { render(); $('out').scrollIntoView({ behavior: covered ? 'instant' : 'smooth', block: 'start' }); }); };
   // 12/26: index.html을 파일로 바로 열면(file://) worker.js가 막혀 화면에서 직접 계산 → 0.6초 넘게씩 멈춰 헤일로·소리가 끊겼음.
   //   worker.js → 풀이 코드를 담은 blob 워커 → (둘 다 안 되면) inline 순서로 시도
-  if (worker) worker.terminate();
-  const blobUrl = () => URL.createObjectURL(new Blob([B.src, `onmessage = e => { const d = e.data; let best = null;
-    for (let i = 0; i < d.runs; i++) { const r = BondSolver.solve(d.input, Object.assign({}, d.opts, { seed: 1000 + i * 7919 }));
-      if (!best || r.key > best.key + 1e-9) best = r; postMessage({ type: 'progress', i: i + 1, runs: d.runs }); }
-    postMessage({ type: 'done', res: best }); };`], { type: 'text/javascript' }));
-  (function tryWorker(urls) {
-    if (!urls.length) { worker = null; inline(); return; }
-    const next = () => tryWorker(urls.slice(1));
+  // 12/27(사용자 요청): 8회를 워커 여러 개가 나눠 동시에 계산(끝난 워커가 다음 회차를 가져감). 코어의 절반, 최대 4개 — 다 쓰면 헤일로·BGM이 끊길 수 있음
+  //   시드와 고르는 순서는 차례로 돌릴 때와 같음. ?v=2 = 브라우저에 남은 예전 worker.js(8회를 혼자 돌림)를 쓰지 않게
+  const blobUrl = () => URL.createObjectURL(new Blob([B.src, 'onmessage = e => { const d = e.data; postMessage({ i: d.i, res: BondSolver.solve(d.input, d.opts) }); };'], { type: 'text/javascript' }));
+  const seedOf = i => 1000 + i * 7919, size = Math.min(4, runs, Math.max(1, (navigator.hardwareConcurrency || 4) >> 1));
+  (function tryWorkers(urls) {
+    if (!urls.length) { inline(); return; }
+    const pool = [], all = [];
+    let sent = 0, got = 0, dead = false;
+    const stop = () => { dead = true; pool.forEach(w => w.terminate()); };
+    const next = () => { if (dead) return; stop(); tryWorkers(urls.slice(1)); };
+    const feed = w => { if (sent < runs) { const i = sent++; w.postMessage({ i, input, opts: Object.assign({}, opts, { seed: seedOf(i) }) }); } };
     try {
-      const w = worker = new Worker(urls[0]());
-      w.onmessage = e => {
-        if (e.data.type === 'progress') countUp(e.data.i, e.data.runs);
-        else done(e.data.res);
-      };
-      w.onerror = ev => { ev.preventDefault(); w.terminate(); next(); };
-      w.postMessage({ input, opts, runs });
+      const url = urls[0]();
+      for (let k = 0; k < size; k++) {
+        const w = new Worker(url); pool.push(w);
+        w.onmessage = e => {
+          if (dead) return;
+          all[e.data.i] = e.data.res; countUp(++got, runs);
+          if (got < runs) { feed(w); return; }
+          stop(); done(all.reduce((a, r) => (r.key > a.key + 1e-9 ? r : a))); // XP 우선, 같으면 스탯
+        };
+        w.onerror = ev => { ev.preventDefault(); next(); };
+        feed(w);
+      }
     } catch (e) { next(); }
-  })([() => 'worker.js', blobUrl]);
+  })([() => 'worker.js?v=2', blobUrl]);
   function inline() { // 워커를 못 쓰는 환경: 화면에서 직접
     let best = null, i = 0;
     const step = () => {
@@ -907,6 +931,53 @@ function giftName(g, c) {
   }
   return g.kind;
 }
+// 12/27(사용자 요청): 결과 카드의 「선물 완료」. 게임에서 선물을 준 뒤 누르면 그 학생의 랭크를 올리고 준 선물을 보유 수량에서 뺌. 다시 누르면 되돌림
+//   R.done[i] = 되돌리기용 { was 전 랭크, to 올린 랭크, inv 실제로 뺀 수량 }. R.fresh = 결과가 나온 뒤 스캔·지우기로 새로 맞춘 선물(이미 맞는 수량이라 더 빼지도 되돌리지도 않음)
+const invKey = g => g.kind === 'sr' || g.kind === 'ssr' ? g.kind + g.idx : g.kind;
+function giveDone(i) {
+  const R = state.result; if (!R || !R.res.students[i]) return;
+  const r = R.res.students[i], n = R.stus[i].n, s = state.stus.find(x => x.n === n) || (state.past || {})[n]; // 목록에서 삭제한 학생이면 보관해 둔 값에 반영
+  const d = (R.done || (R.done = {}))[i];
+  if (d) {
+    if (s && d.to && s.rank === d.to) s.rank = d.was; // 그 사이 랭크를 직접 고쳤으면 그대로 둠
+    for (const k in d.inv) state.inv[k] = (state.inv[k] || 0) + d.inv[k];
+    delete R.done[i];
+  } else {
+    const rec = R.done[i] = { inv: {} }, to = s ? Math.min(CAP[s.stars], r.to) : 0;
+    if (s && to > s.rank) { rec.was = s.rank; rec.to = to; s.rank = to; }
+    for (const g of r.gifts) {
+      const k = invKey(g), have = state.inv[k] || 0, m = (R.fresh || []).includes(k) ? 0 : Math.min(have, g.n);
+      if (!m) continue;
+      rec.inv[k] = m;
+      if (have > m) state.inv[k] = have - m; else delete state.inv[k];
+    }
+  }
+  renderStus(); renderGifts(); render(); save(); hot();
+  const el = document.querySelector(`[data-done="${i}"]`); if (el) el.focus({ preventScroll: true });
+}
+// 수량을 새로 맞춘 선물(스캔·0으로 바꾸기·모두 지우기)을 결과에 알림. 돌려주는 함수 = 되돌리기
+function invFresh(keys) {
+  const R = state.result; if (!R) return () => {};
+  const old = JSON.stringify([R.fresh || [], R.done || {}]);
+  R.fresh = [...new Set([...(R.fresh || []), ...keys])];
+  for (const i in R.done) for (const k of keys) delete R.done[i].inv[k];
+  render();
+  return () => { [R.fresh, R.done] = JSON.parse(old); render(); };
+}
+// 12/27(사용자 요청): 받을 선물이 없는 카드의 문구. 예전엔 모두 "우선순위 낮음"이라, 줄 선물이 없을 뿐인 우선 학생에게도 그렇게 나왔음
+//   이어서 결과 칸의 문구를 [아로나, 프라나] 말투로 나눔(사용자 요청). duo()가 둘 다 넣어 두고 CSS(.ta·.tp)가 테마에 맞는 쪽만 보여 줌 → 테마를 바꾸면 바로 바뀜
+const duo = ([a, p]) => `<span class="ta">${a}</span><span class="tp">${p}</span>`;
+const NO_GIFT = {
+  cap: ['이미 랭크 상한이에요! 대단해요, 선생님!', '랭크 상한에 도달한 상태입니다.'],
+  none: ['조건에 맞는 선물이 없어요, 선생님!', '조건에 맞는 선물이 없습니다.'],
+  short: ['랭크를 올리기엔 선물이 모자라요…', '현재 선물로는 랭크업이 불가능합니다.'],
+  low: ['이번엔 다른 학생에게 양보했어요!', '다른 학생을 우선했습니다.']
+};
+const OUT_SAY = {
+  tip: ['게임에서 선물을 주신 다음 「선물 완료」를 눌러 주세요! 랭크를 올리고, 준 선물은 보유 수량에서 빼 둘게요.', '게임에서 선물을 전달한 뒤 「선물 완료」를 눌러 주십시오. 랭크를 올리고, 전달한 선물을 보유 수량에서 제외합니다.'],
+  fresh: [' 결과가 나온 뒤에 스캔하거나 지운 선물은 수량을 그대로 둘게요!', ' 결과가 나온 뒤 스캔하거나 지운 선물의 수량은 변경하지 않습니다.'],
+  overlap: ['여러 학생이 좋아하는 선물은 이렇게 나눴어요!', '선호가 겹치는 선물은 다음과 같이 나눴습니다.']
+};
 function render() {
   const R = state.result;
   if (!R) { $('out').hidden = true; return; }
@@ -922,25 +993,29 @@ function render() {
     // 12/20(사용자 요청): 게이지는 랭크 1~상한(최대 50) 절대 기준. 예전엔 현재 랭크가 0%라 다음 회차에 랭크를 고쳐 넣으면 처음부터 다시 시작했음
     const span = Math.max(1, r.cap - 1), pDone = (r.from - 1) / span * 100, pGain = (r.to - r.from) / span * 100;
     const capShown = Math.min(50, CAP[s.stars] || r.cap); // 12/20(사용자 요청): 5성 상한 100 → 50으로 표시(스탯은 50까지만 오름)
-    const gifts = r.gifts.slice().sort((a, b) => b.xp - a.xp || b.n - a.n).map(g => `<li><span>${ic(g, giftName(g, c))}${esc(giftName(g, c))} ×${g.n}</span><span>+${g.xp}</span></li>`).join('') || '<li><span class="small">우선순위 낮음</span></li>';
-    return `<div class="rc${s.pri ? ' pri' : ''}"><div class="hd"><span class="who" style="display:flex;gap:8px;align-items:center">${pf(c, 's')}<b>${esc(s.n)}</b>${s.pri ? '<span class="tag">우선</span>' : ''}</span><span class="plus">${snOf(i)} +${r.gain}</span></div>
+    const gifts = r.gifts.slice().sort((a, b) => b.xp - a.xp || b.n - a.n).map(g => `<li><span>${ic(g, giftName(g, c))}${esc(giftName(g, c))} ×${g.n}</span><span>+${g.xp}</span></li>`).join('') || `<li><span class="small nog">${duo(NO_GIFT[r.why] || NO_GIFT.low)}</span></li>`;
+    const dn = !!(R.done || {})[i];
+    const ft = r.gifts.length ? `<div class="ft"><button type="button" class="dn" data-done="${i}" aria-label="${esc(s.n)} ${dn ? '선물 완료 되돌리기' : '선물 완료'}">${dn ? '✓ 완료 · 되돌리기' : '선물 완료'}</button></div>` : '';
+    return `<div class="rc${s.pri ? ' pri' : ''}${dn ? ' given' : ''}"><div class="hd"><span class="who" style="display:flex;gap:8px;align-items:center">${pf(c, 's')}<b>${esc(s.n)}</b>${s.pri ? '<span class="tag">우선</span>' : ''}</span><span class="plus">${snOf(i)} +${r.gain}</span></div>
       <div class="rk">랭크 ${r.from} → ${r.to} <span class="small">/ 상한 ${capShown}${capShown > 50 ? '' : ''}</span></div>
       <div class="bar" aria-hidden="true"><i class="done" style="width:${pDone.toFixed(1)}%"></i><i style="width:${pGain.toFixed(1)}%"></i></div>
-      <ul>${gifts}</ul></div>`;
+      <ul>${gifts}</ul>${ft}</div>`;
   }).join('');
   // (선택 상자 합성 안내는 12/19 사용자 요청으로 제거)
   // (남는 선물 안내는 사용자 요청으로 제거)
   // 겹침 표: 선택한 학생 중 2명 이상이 기본보다 좋아하는 보유 선물
   const cs = byList.map(i => byName.get(R.stus[i].n));
-  const rows = [...GL.ssr, ...GL.sr].filter(g => (state.inv[g.key] || 0) > 0 && cs.filter(c => prefOf(c, g) > g.base).length >= 2);
+  const inv = R.inv || state.inv; // 12/27: 「선물 완료」로 보유 수량이 줄어도 표는 계산할 때의 수량 그대로
+  const rows = [...GL.ssr, ...GL.sr].filter(g => (inv[g.key] || 0) > 0 && cs.filter(c => prefOf(c, g) > g.base).length >= 2);
   const given = (g, i) => (res.students[i].gifts.find(x => x.kind === g.kind && x.idx === g.i) || {}).n || 0;
   // 겹침 표는 기본으로 접어 두고, 상세/요약 버튼으로 펼침·접기 (state.ovOpen)
-  const table = rows.length ? `<div class="ovhd"><h3 class="sub">선호가 겹치는 선물은 이렇게 나눴습니다 <small class="small">${rows.length}종</small></h3>
+  const table = rows.length ? `<div class="ovhd"><h3 class="sub">${duo(OUT_SAY.overlap)} <small class="small">${rows.length}종</small></h3>
     <button id="ovToggle" class="fold" type="button" aria-expanded="${!!state.ovOpen}" aria-controls="ovBody">${state.ovOpen ? '접기' : '상세'}</button></div>
     <div id="ovBody" ${state.ovOpen ? '' : 'hidden'}><div class="scroll"><table><thead><tr><th>선물 (보유)</th>${cs.map(c => `<th>${esc(c.s)}</th>`).join('')}</tr></thead><tbody>
-    ${rows.map(g => `<tr><td>${img(g.key, g.name, 'ico')}${esc(g.name)} (${state.inv[g.key]})</td>${cs.map((c, i) => { const n = given(g, byList[i]), v = prefOf(c, g); return `<td class="${n ? 'got' : ''}">+${v}${n ? ` <span class="x">×${n}</span>` : ''}</td>`; }).join('')}</tr>`).join('')}
+    ${rows.map(g => `<tr><td>${img(g.key, g.name, 'ico')}${esc(g.name)} (${inv[g.key]})</td>${cs.map((c, i) => { const n = given(g, byList[i]), v = prefOf(c, g); return `<td class="${n ? 'got' : ''}">+${v}${n ? ` <span class="x">×${n}</span>` : ''}</td>`; }).join('')}</tr>`).join('')}
     </tbody></table></div><p class="small">칸의 숫자는 그 학생이 받을 때의 XP, 노란 칸의 ×n은 실제로 준 개수입니다.</p></div>` : '';
-  $('result').innerHTML = `<div class="res">${cards}</div>${table}`;
+  const tip = !res.students.some(r => r.gifts.length) ? '' : `<p class="small">${duo(OUT_SAY.tip)}${(R.fresh || []).length ? duo(OUT_SAY.fresh) : ''}</p>`;
+  $('result').innerHTML = `${tip}<div class="res">${cards}</div>${table}`;
   const ot = $('ovToggle');
   if (ot) ot.onclick = () => { state.ovOpen = !state.ovOpen; $('ovBody').hidden = !state.ovOpen; ot.textContent = state.ovOpen ? '접기' : '상세'; ot.setAttribute('aria-expanded', state.ovOpen); save(); hot(); };
 }
@@ -948,6 +1023,7 @@ function render() {
 // ---------- 이벤트 ----------
 function refreshAll() { renderStus(); renderGifts(); renderHits(); render(); }
 $('q').addEventListener('input', renderHits);
+$('result').addEventListener('click', e => { const b = e.target.closest('[data-done]'); if (b) giveDone(+b.dataset.done); });
 $('hits').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
   const added = [];
@@ -1058,7 +1134,7 @@ function confirmButton(b, label, onConfirm) {
     disarm(); onConfirm();
   });
 }
-confirmButton($('clear'), '수량 모두 지우기', () => { state.inv = {}; renderGifts(); save(); hot(); });
+confirmButton($('clear'), '수량 모두 지우기', () => { state.inv = {}; invFresh([...SCAN_ITEMS.keys()]); renderGifts(); save(); hot(); });
 // 저장값 지우기: 이 브라우저 localStorage에 남긴 입력(학생·성급·랭크·스탯·우선·보류·선물 수량·접기 상태)을 지우고 처음 상태로
 confirmButton($('reset'), '저장값 지우기', () => {
   try { localStorage.removeItem(STORE); } catch (e) {}
@@ -1415,6 +1491,7 @@ function scanApply(d) {
     if (old !== n) diff.push(`${esc(name)} ${old} → ${n}`);
     if (n) state.inv[k] = n; else delete state.inv[k];
   }
+  const unFresh = invFresh([...SCAN_ITEMS.keys()].filter(k => Number.isInteger(d.gifts[k]) && d.gifts[k] >= 0)); // 12/27: 방금 읽은 수량이 맞으므로 「선물 완료」가 또 빼지 않게
   put();
   // 스캔에 안 나온 선물: 다 써서 목록에 없는 것인지, 스캔이 중간에 끊긴 것인지 구분할 수 없어 함부로 0으로 바꾸지 않고 물어봄
   // 12/23: 중간에 멈춘 스캔(partial)이면 안 보인 선물은 아직 안 읽은 것이므로 0으로 바꿀지 묻지 않음
@@ -1427,8 +1504,8 @@ function scanApply(d) {
       (!had.length && gone.length ? `<p class="small">스캔에 안 보인 선물: ${gone.map(([, n]) => esc(n)).join(', ')}</p>` : '') +
       (extra.length ? `<p class="small">플래너에 칸이 없어 뺀 것: ${extra.join(', ')}</p>` : ''),
     ask: had.length > 0,
-    undo: () => { state.inv = before; put(); },
-    zero: () => { for (const [k] of had) delete state.inv[k]; put(); return byTone(`${had.length}종을 0으로 바꿨어요!`, `${had.length}종을 0으로 변경했습니다.`); }
+    undo: () => { state.inv = before; unFresh(); put(); },
+    zero: () => { for (const [k] of had) delete state.inv[k]; invFresh(had.map(([k]) => k)); put(); return byTone(`${had.length}종을 0으로 바꿨어요!`, `${had.length}종을 0으로 변경했습니다.`); }
   });
   document.title = '스캔 완료 · ' + PAGE_TITLE; // 보조 스크립트(FindDone)가 이 제목을 보고 플래너를 앞으로 가져옴
 }
