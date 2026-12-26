@@ -17,8 +17,8 @@
 @font-face{font-family:"GyeonggiM";src:url(https://cdn.jsdelivr.net/gh/fonts-archive/GyeonggiTitle@03e104d5419c95bd3702ce9db29d6f6a1a97d3c4/GyeonggiTitle-Medium.woff2) format("woff2");font-weight:100 900;font-display:swap}
 /* 12/27(사용자 선택 A): 경기천년제목은 획이 굵어 QHD 100%에서 작은 글자가 뭉개짐 → PC는 16.5~18.5px로(15~16px로도 조금 거칠어 한 단계 더 키움), 휴대폰(600px 이하)은 화면이 촘촘하고 좁아 예전 크기.
    변수 이름의 숫자 = 예전 크기(--f125 = 12.5px). 새 글자는 이 변수로 넣을 것. --pw = 우선·보류 버튼 폭 */
-:root{--ff:"GyeonggiL";--fn:"GyeonggiM";--f12:16.5px;--f125:16.5px;--f13:16.5px;--f135:16.5px;--f14:17.5px;--f145:17.5px;--f15:17.5px;--f16:18.5px;--pw:51px;--sw:110px;--rw:68px}
-@media(max-width:600px){:root{--f12:12px;--f125:12.5px;--f13:13px;--f135:13.5px;--f14:14px;--f145:14.5px;--f15:15px;--f16:16px;--pw:46px;--sw:106px;--rw:60px}}
+:root{--ff:"GyeonggiL";--fn:"GyeonggiM";--fs:14.5px;--f12:16.5px;--f125:16.5px;--f13:16.5px;--f135:16.5px;--f14:17.5px;--f145:17.5px;--f15:17.5px;--f16:18.5px;--pw:51px;--sw:110px;--rw:68px}
+@media(max-width:600px){:root{--fs:12px;--f12:12px;--f125:12.5px;--f13:13px;--f135:13.5px;--f14:14px;--f145:14.5px;--f15:15px;--f16:16px;--pw:46px;--sw:106px;--rw:60px}}
 /* 12/26(사용자 요청): 기기가 다크 모드여도 항상 밝게(PC·모바일 같은 테마). only = 휴대폰 브라우저의 자동 어둡게도 막음. light-dark()의 어두운 값은 안 쓰지만 남김 */
 :root{color-scheme:only light;
   --bg:light-dark(#ffffff,#0a1a2e);--ink:light-dark(#0d2340,#e6f0ff);--soft:light-dark(#5a6b82,#9fb3cc);
@@ -81,6 +81,8 @@ main{display:grid;gap:28px}
 /* 12/19: main은 class="wrap"이라 .wrap{padding:0 16px}가 main{padding}을 덮어써 위아래 여백이 0이었음(파란 배너와 "학생/보유 선물" 제목이 붙고, 맨 아래 겹침 표 버튼이 하단 바 선에 닿음) → 선택자를 main.wrap으로 올려 위아래 여백을 줌 */
 main.wrap{padding-top:32px;padding-bottom:72px}
 section>h2{font-size:24px;margin-bottom:12px;display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}
+header h1,.cols>section>h2{font-family:var(--fn),"Noto Sans KR",sans-serif} /* 12/27(사용자 요청): 페이지 제목과 「학생」「보유 선물」 제목은 Medium */
+.go-bar button{font-family:var(--fn),"Noto Sans KR",sans-serif} /* 12/27(사용자 요청): 계산·소리 ON/OFF·저장값 지우기도 Medium */
 section>h2 small{font:400 var(--f14) var(--ff),"Noto Sans KR",sans-serif;color:var(--soft)}
 input,select,button{font:inherit;font-size:var(--f16);color:inherit}
 input,select{background:var(--field);border:1.5px solid var(--line);border-radius:8px;padding:8px 10px;min-height:44px}
@@ -113,7 +115,7 @@ button.go:disabled{opacity:.6;cursor:wait}
 .stu b{font-size:17px;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .stu .who>div{min-width:0}
 .stu .meta{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.stu .meta{font-size:var(--f13);color:var(--soft)}
+.stu .meta{font-size:var(--fs);color:var(--soft)} /* 12/27(사용자 요청): 「까지 가능」과 결과의 선물 이름·개수는 한 단계 작게(--fs) */
 .stu .f{display:flex;flex-wrap:wrap;gap:8px;grid-column:1/-1}
 .stu .f label{display:grid;gap:2px;font-size:var(--f13);color:var(--soft)}
 .stu .f input{width:84px}.stu .f select{width:160px}
@@ -254,8 +256,12 @@ section>h2>.fold,section>h2>.lvsel{align-self:center}
 #prefTip{position:fixed;z-index:45;left:0;top:0;width:376px;max-width:calc(100vw - 16px);pointer-events:none;border-radius:8px;overflow:hidden;background:#fff;color:#0d2340;border:1.5px solid #b9c9d8;box-shadow:0 8px 26px rgba(20,50,90,.32);transform-origin:0 0}
 #prefTip[hidden]{display:none}
 #prefTip .holes{height:22px;background:radial-gradient(circle at 50% 50%,#e9eef2 0 5.5px,#b4c0ca 6px 7px,transparent 7.5px) center/29px 22px repeat-x,#f4fafd}
-#prefTip .ttl{display:flex;align-items:baseline;gap:8px;padding:8px 14px;background:#ff9fc2;color:#fff;font:800 18px/1.2 var(--ff),"Noto Sans KR",sans-serif;text-shadow:0 1px 2px rgba(190,50,105,.45)}
-#prefTip .ttl small{font-size:var(--f14);font-weight:700}
+#prefTip .ttl{display:flex;align-items:center;gap:8px;padding:8px 14px;background:#ff9fc2;color:#fff;font:800 18px/1.2 var(--ff),"Noto Sans KR",sans-serif;text-shadow:0 1px 2px rgba(190,50,105,.45)}
+#prefTip .ttl small{font-size:var(--f14);font-weight:700;flex:1;min-width:0;word-break:keep-all}
+#prefTip .ttl b{flex:none;font-weight:inherit}
+/* 12/27(사용자 요청): 제목 오른쪽 끝에 지금 고른 기준. 글자·아이콘은 기준 버튼(.lvsel)과 같게 */
+#prefTip .ttl .opt{flex:none;display:inline-flex;align-items:center;gap:4px;padding:2px 9px 2px 5px;border-radius:99px;background:#fff;color:#c2416f;font-size:var(--fs);text-shadow:none}
+#prefTip .ttl .opt img{width:20px;height:20px}
 #prefTip .in{padding:4px 12px 12px}
 #prefTip .lv{display:flex;align-items:center;gap:8px;margin:6px 0 5px;color:#ffb3cb;font-size:var(--f13);line-height:1}
 #prefTip .lv i{flex:1;border-top:2px dashed #ffd3e1}
@@ -265,10 +271,10 @@ section>h2>.fold,section>h2>.lvsel{align-self:center}
 #prefTip .tiles .k-ssr{background-image:url(images/card_ssr.png)}
 #prefTip .tiles img{width:52px;height:42px;object-fit:contain}
 #prefTip .none{margin:12px 4px 4px;font-size:var(--f14)}
-.stu .who b,.rc .who b,#prefTip .ttl small,#hits button{font-family:var(--fn),"Noto Sans KR",sans-serif} /* 학생 이름만 Medium */
+.stu .who b,.rc .who b,#prefTip .ttl small,#prefTip .ttl b,#hits button{font-family:var(--fn),"Noto Sans KR",sans-serif} /* 학생 이름만 Medium + 툴팁 제목 「선호 선물」(12/27 사용자 요청) */
 .ico{width:28px;height:22px;object-fit:contain;vertical-align:middle;margin-inline-end:4px}
 .g .p{display:flex;flex-wrap:wrap;gap:3px}
-.chip{font-size:var(--f125);padding:1px 7px;border-radius:99px;background:var(--line);white-space:nowrap}
+.chip{font-size:var(--fs);padding:1px 7px;border-radius:99px;background:var(--line);white-space:nowrap}
 .l2{background:#d6ecff;color:#0b4f99}.l3{background:#9fd2ff;color:#063a72}.l4{background:var(--halo);color:#3a2a00}
 h3.sub{font-size:17px;margin:18px 0 0}
 html{scroll-padding-bottom:96px}
@@ -290,7 +296,7 @@ html{scroll-padding-bottom:96px}
 .rc .bar{height:8px;border-radius:99px;background:var(--line);overflow:hidden;display:flex}
 .rc .bar i{display:block;height:100%;background:light-dark(#f2909a,#ee8a95)}
 .rc .bar i.done{background:light-dark(#f9d3d1,#5a3540)}
-.rc ul{margin:0;padding:0;list-style:none;display:grid;gap:3px;font-size:var(--f14)}
+.rc ul{margin:0;padding:0;list-style:none;display:grid;gap:3px;font-size:var(--fs)}
 .rc li{display:flex;justify-content:space-between;gap:8px}
 .rc li span:last-child{white-space:nowrap;color:var(--soft)}
 .rc li>span:last-child:not(:only-child){flex:none} /* 12/27: 이름이 두 줄이 될 때 오른쪽 +XP가 눌려 밀리던 것 */
@@ -424,6 +430,14 @@ header::before{content:"";position:absolute;inset:0;background:var(--tri-hd,none
 #scene .pan p{margin:0 0 8px}
 #scene .pan .small{font-size:var(--f13);color:var(--soft)}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+/* 12/27(사용자 요청): 글꼴을 키우며 같이 커진 버튼 글자를 PC에서만 다시 줄임. 선물칸 위 줄(전체·보유 중·선물 스캔·수량 모두 지우기)은 높이도 46 → 38px. 휴대폰은 누르기 쉽게 예전 크기 그대로 */
+@media(min-width:601px){
+  .sortsel button,.fold,.filter button,.rc .dn,.go-bar .mute,.go-bar .reset{font-size:15.5px}
+  .filter button{min-height:38px;padding-block:4px;line-height:1.4}
+  .stu .pr,.stu .hd{font-size:var(--fs)}
+  .stu .fl{gap:0} /* 숨은 칸 이름과의 간격 때문에 버튼보다 1px 아래로 밀리던 것 */
+  .stu .fl select,.stu .fl input{height:28px;min-height:28px;padding-block:0;font-size:var(--fs);line-height:1.2} /* 스탯·랭크 칸도 우선·보류 버튼과 같은 높이·글자(폭은 그대로). 32px·15.5px, 28px·15.5px와 비교해 사용자가 고름 */
+}
 </style>
 </head>
 <body>
@@ -897,7 +911,7 @@ function renderGifts() {
       const t = list.filter(g => level(g, prefOf(c, g)) === lv);
       return t.length ? `<div class="lv">♥<i></i><img src="images/face${lv}.png" alt=""><i></i>♥</div><div class="tiles">${t.map(g => `<span class="k-${g.kind}"><img src="images/${g.key}.webp" alt=""></span>`).join('')}</div>` : '';
     }).join('');
-    tip.innerHTML = `<div class="holes"></div><div class="ttl">선호 선물 <small>${esc(s.n)}</small></div><div class="in">${rows || `<p class="none">${duo(['지금 기준에 맞는 선호 선물이 없어요, 선생님!', '현재 기준에 맞는 선호 선물이 없습니다.'])}</p>`}</div>`;
+    tip.innerHTML = `<div class="holes"></div><div class="ttl"><b>선호 선물</b><small>${esc(s.n)}</small><span class="opt"><img src="images/face${isBest() ? 4 : minLv()}.png" alt="">${isBest() ? '최고 효율' : '이상'}</span></div><div class="in">${rows || `<p class="none">${duo(['지금 기준에 맞는 선호 선물이 없어요, 선생님!', '현재 기준에 맞는 선호 선물이 없습니다.'])}</p>`}</div>`;
     tip.style.transform = ''; tip.hidden = false;
     // 이름을 가리지 않게 그 오른쪽에 두고(이름 길이가 달라도 자리가 덜 흔들리게 최소 235px), 위아래는 화면과 하단 바 안으로. 창이 낮아 다 안 들어가면 줄여서 보여 줌
     const r = pic.getBoundingClientRect(), floor = Math.min(innerHeight, document.querySelector('.go-bar').getBoundingClientRect().top) - 8;
