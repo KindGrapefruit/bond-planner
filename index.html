@@ -81,7 +81,7 @@ main{display:grid;gap:28px}
 /* 12/19: main은 class="wrap"이라 .wrap{padding:0 16px}가 main{padding}을 덮어써 위아래 여백이 0이었음(파란 배너와 "학생/보유 선물" 제목이 붙고, 맨 아래 겹침 표 버튼이 하단 바 선에 닿음) → 선택자를 main.wrap으로 올려 위아래 여백을 줌 */
 main.wrap{padding-top:32px;padding-bottom:72px}
 section>h2{font-size:24px;margin-bottom:12px;display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}
-header h1,.cols>section>h2{font-family:var(--fn),"Noto Sans KR",sans-serif} /* 12/27(사용자 요청): 페이지 제목과 「학생」「보유 선물」 제목은 Medium */
+header h1,section>h2{font-family:var(--fn),"Noto Sans KR",sans-serif} /* 12/27(사용자 요청): 페이지 제목과 「학생」「보유 선물」「결과」 제목은 Medium */
 .go-bar button{font-family:var(--fn),"Noto Sans KR",sans-serif} /* 12/27(사용자 요청): 계산·소리 ON/OFF·저장값 지우기도 Medium */
 section>h2 small{font:400 var(--f14) var(--ff),"Noto Sans KR",sans-serif;color:var(--soft)}
 input,select,button{font:inherit;font-size:var(--f16);color:inherit}
