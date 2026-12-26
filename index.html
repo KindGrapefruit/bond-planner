@@ -289,9 +289,10 @@ html{scroll-padding-bottom:96px}
 .big span{opacity:.9}
 .res{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(300px,100%),1fr));gap:12px;margin-top:14px}
 .rc{border:1.5px solid var(--line);border-radius:12px;padding:14px;background:var(--card);display:grid;gap:8px;align-content:start}
-.rc .hd{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:baseline}
+.rc .hd{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:center} /* 12/27(사용자 요청): 이름은 크게, 스탯 상승량은 작게, 세로 가운데 맞춤 */
+.rc .who b{font-size:calc(var(--f16) + 2px);line-height:1.2}
 .rc .rk{font:700 20px var(--ff),"Noto Sans KR",sans-serif}
-.rc .plus{color:var(--blue-d);font-weight:700}
+.rc .plus{color:var(--blue-d);font-weight:700;font-size:var(--f135);line-height:1.2;white-space:nowrap;margin-inline-start:auto}
 /* 12/20(사용자 요청): 게이지를 절대 기준(랭크 1~상한)으로. 현재 랭크까지는 옅은 분홍, 이번에 오르는 구간은 하트 헤일로(a5) 분홍(#f5a6a4보다 조금 진하게) */
 .rc .bar{height:8px;border-radius:99px;background:var(--line);overflow:hidden;display:flex}
 .rc .bar i{display:block;height:100%;background:light-dark(#f2909a,#ee8a95)}
