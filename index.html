@@ -734,11 +734,11 @@ function buildInput() {
 }
 let worker = null;
 function run() {
-  if (!state.stus.length) { $('status').textContent = '학생을 먼저 추가하세요.'; return; }
+  if (!state.stus.length) { $('status').textContent = '학생을 먼저 추가하세요.'; seErr(); return; }
   const input = buildInput();
   // 12/20 버그 수정: 선물이 0개면 solver 선물 종류 목록이 비어(G=0) types[0]에서 오류 → 워커·inline 둘 다 실패해 "계산 중…"으로 멈춰 있었음
   const iv = input.inv;
-  if (![...iv.sr, ...iv.ssr, iv.bq120, iv.bq240, iv.box].some(n => n > 0)) { $('status').textContent = '보유 선물 수량을 먼저 입력하세요.'; return; }
+  if (![...iv.sr, ...iv.ssr, iv.bq120, iv.bq240, iv.box].some(n => n > 0)) { $('status').textContent = '보유 선물 수량을 먼저 입력하세요.'; seErr(); return; }
   const runs = RUNS, opts = { ms: 600 }; // 랭크를 못 올리는 선물은 항상 남김(solver)
   const snap = { stus: JSON.parse(JSON.stringify(state.stus)) };
   $('run').disabled = true; $('status').textContent = '계산 중…';
@@ -760,7 +760,7 @@ function run() {
     const step = () => {
       let r;
       try { r = B.solve(input, Object.assign({}, opts, { seed: 1000 + i * 7919 })); } // 12/20: 계산 오류 시 버튼이 잠긴 채 남지 않게
-      catch (e) { console.error(e); $('run').disabled = false; $('status').textContent = '계산 중 오류가 났습니다.'; return; }
+      catch (e) { console.error(e); $('run').disabled = false; $('status').textContent = '계산 중 오류가 났습니다.'; seErr(); return; }
       if (!best || r.key > best.key) best = r;
       if (++i < runs) { $('status').textContent = `계산 중… ${i}/${runs}회`; setTimeout(step, 0); } else done(best);
     };
@@ -956,7 +956,7 @@ let scanWin = null, scanPoll = 0;
 $('scanBtns').hidden = !!window.claude || !(navigator.mediaDevices && navigator.mediaDevices.getDisplayMedia);
 function scanSkip(v) { try { if (v === undefined) return localStorage.getItem(SCAN_SKIP) === '1'; localStorage.setItem(SCAN_SKIP, v ? '1' : '0'); } catch (e) {} return false; }
 let scanTimer = null; // 완료 화면 자동 닫기(링)
-const SCAN_CLOSE = 10; // 완료 화면이 닫히기까지(초). 12/23 사용자 요청 3 → 10
+const SCAN_CLOSE = 5; // 완료 화면이 닫히기까지(초). 12/23 사용자 요청 3 → 10, 12/26 10 → 5
 const PAGE_TITLE = document.title;
 function scanTimerOff() { if (scanTimer) scanTimer.cancel(); scanTimer = null; document.title = PAGE_TITLE; }
 $('scene').addEventListener('close', () => { if (!$('scene').open) scanTimerOff(); }); // 12/23: 결과가 scanDlg 창 → 대사 화면(doneShow)으로
@@ -1001,10 +1001,13 @@ function scanDlg(title, body, acts) { // acts: [글자, 누르면 할 일(없으
 // 누르면(또는 Enter·Space) 대사가 끝까지 나오고, 한 번 더 누르면 다음. Esc = 취소.
 const SCENE_WHO = { arona: ['아로나', '-51.6%', '825/1200', '63% 8.3%'], plana: ['프라나', '-53.7%', '939/1200', '61.7% 9.9%'] }; // 이름, 몸 중심이 화면 가운데 오게 하는 이동량(그림 폭 기준), 그림 비율, 헤일로 중심
 const SCENE_CPS = 45; // 대사가 1초에 나오는 글자 수
-const SE_START = 'sounds/SE_Confirm_01.wav', SE_DONE = 'sounds/SFX_Emoticon_Motion_Exclaim.wav'; // 시작(「다음」)·계산 완료, 스캔 완료
+const SE_START = 'sounds/SE_Confirm_01.wav', SE_DONE = 'sounds/SFX_Emoticon_Motion_Twinkle.wav', SE_SHOT = 'sounds/SE_Snap_02.wav'; // 시작(「다음」)·계산 완료, 스캔 완료(12/26 Exclaim → Twinkle), 수동 스캔 한 장 캡처
 // 하나를 되감아 다시 쓰면(currentTime = 0) 서버에 따라 두 번째부터 소리가 안 날 수 있어서 매번 새로 만들어 재생
-const seKeep = [SE_START, SE_DONE].map(src => { const a = new Audio(src); a.preload = 'auto'; return a; }); // 미리 받아 두기
+const SE_ERR = 'sounds/SFX_Emoticon_Motion_Shy.wav'; // 12/26(사용자 요청): 오류 안내가 뜰 때. 프라나는 Tear였다가 두 테마 모두 Shy로 통일
+const seHalf = (src, vol = .5) => { const a = new Audio(src); a.volume = vol; a.play().catch(() => {}); }; // 볼륨 50%(사용자 요청)
+const seKeep = [SE_START, SE_DONE, SE_SHOT, SE_ERR].map(src => { const a = new Audio(src); a.preload = 'auto'; return a; }); // 미리 받아 두기
 const sceneTone = () => document.documentElement.dataset.tone === 'plana' ? 'plana' : 'arona';
+const seErr = () => seHalf(SE_ERR); // 계산 못 함(학생·선물 없음, 계산 오류), 스캐너 창 막힘(닫힘은 사용자가 직접 닫은 것이라 뺌), 스캔 안내의 문제 단계(guideSay)
 const sceneSrc = (face, halo) => `images/char/${sceneTone()}_${face}${halo ? '_halo' : ''}.webp`;
 const sceneKeep = []; // 미리 받은 그림(버려지지 않게 잡아 둠)
 function scenePreload(...faces) { for (const f of faces) for (const h of [0, 1]) { const i = new Image(); i.src = sceneSrc(f, h); sceneKeep.push(i); } }
@@ -1174,6 +1177,7 @@ function guideSay(step, now) { // now = 기다리지 않고 바로 표시(look �
   if (step === 'look' && !now) { lookTimer = setTimeout(() => guideSay('look', true), LOOK_WAIT); return; }
   if (!say || !d.open || !d.classList.contains('guide') || d.dataset.step === step && d.querySelector('.tx').textContent) return;
   d.dataset.step = step;
+  if (['nolist', 'stop', 'review', 'none', 'fail'].includes(step)) seErr();
   const [face] = say, line = byTone(say[1], say[2]), text = ['right', 'overR'].includes(scanSide) ? line.replace('왼쪽 창', '오른쪽 창') : line, ch = d.querySelector('.ch'), bd = ch.querySelector('.bd'), src = sceneSrc(face);
   if (bd.getAttribute('src') !== src) { // 표정이 바뀔 때 살짝 튐
     bd.src = src; ch.querySelector('.hl').src = sceneSrc(face, 1);
@@ -1196,7 +1200,7 @@ function sceneType(text, done) { // 대사를 한 글자씩. 돌려주는 함수
 // ---------- 스캔 완료 화면 (12/23, 예전 「선물 스캔 완료」 창 대신) ----------
 // r = { text 대사, panel 오른쪽 목록 HTML(없으면 ''), ask 0으로 바꿀지 답을 기다리는지, undo(), zero() → 바꾼 뒤 대사 }
 function doneShow(r) {
-  new Audio(SE_DONE).play().catch(() => {}); // 브라우저가 소리를 막아도 화면은 그대로 진행
+  seHalf(SE_DONE); // 브라우저가 소리를 막아도 화면은 그대로 진행
   if ($('scanDlg').open) $('scanDlg').close();
   const old = $('scene').open && $('scene').querySelector('.ch'), from = old ? getComputedStyle(old).left : '';
   const d = sceneReset('done'), [name] = SCENE_WHO[sceneTone()];
@@ -1220,6 +1224,7 @@ function doneShow(r) {
 // 12/23: 스캐너가 보낸 것인지. 웹에서는 같은 사이트의 창만, file://은 출처가 "null"이라 내가 연 창만. 보낸 창이 없는 메시지는 거부(scanWin도 null이면 통과되던 빈틈)
 const fromScanner = e => !!e.source && (location.protocol === 'file:' ? e.source === scanWin : e.origin === location.origin);
 addEventListener('message', e => { if (e.data && e.data.type === 'ba-gift-scan-step' && fromScanner(e) && e.source === scanWin) guideSay(e.data.step); });
+addEventListener('message', e => { if (e.data && e.data.type === 'ba-gift-scan-shot' && fromScanner(e) && e.source === scanWin) seHalf(SE_SHOT, .1); }); // 수동 스캔 한 장마다, 10%(사용자 요청)
 function scanIntro() { $('scanDlg').close(); sceneShow('start', byTone('선생님, 선물 스캔을 시작할게요! 제가 차근차근 안내해 드릴게요.', '선물 스캔을 시작합니다. 선생님, 안내에 따라 주십시오.'), scanOpen); }
 function scanGuide() {
   scenePreload('start');
@@ -1234,7 +1239,7 @@ function scanGuide() {
 function scanOpen() {
   const at = scanPlace(); scanSide = at.side;
   scanWin = window.open(SCAN_URL + '&tone=' + sceneTone() + (/[?&]first\b/.test(location.search) ? '&first=1' : ''), 'baGiftScan', `popup,width=${SCAN_W},height=${SCAN_H},left=${at.left},top=${at.top}`);
-  if (!scanWin) { scanDlg('선물 스캔', '<p>브라우저가 스캐너 창을 막았습니다. 주소창 오른쪽의 팝업 차단 표시에서 허용한 뒤 다시 눌러 주세요.</p>', [['닫기'], ['다시 열기', scanOpen, true]]); return; }
+  if (!scanWin) { seErr(); scanDlg('선물 스캔', '<p>브라우저가 스캐너 창을 막았습니다. 주소창 오른쪽의 팝업 차단 표시에서 허용한 뒤 다시 눌러 주세요.</p>', [['닫기'], ['다시 열기', scanOpen, true]]); return; }
   $('scanDlg').close();
   guideShow(); // 12/23: 「선물 스캔 중」 창 대신 캐릭터가 단계별로 안내
   scanStop();
