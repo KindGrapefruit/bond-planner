@@ -1,6 +1,6 @@
 // 여러 학생이 선물 재고 하나를 나눠 쓸 때, 목표 스탯 합(가중치 반영)이 최대가 되도록 배분한다.
 // 게임 규칙(랭크별 필요 XP, 성급별 상한, 선택 상자 합성)은 원 사이트 app.js와 같다. (합성은 12/19부터 화면에서 inv.key = 0으로만 넘겨 쓰지 않음. 코드는 남겨 둠)
-(function (root) {
+(function build(root) {
   const BREAKPOINTS = [2, 6, 11, 16, 21, 31, 41];
   const XP_COST = [0, 0, 15, 30, 30, 35, 35, 35, 40, 40, 40, 60, 90, 105, 120, 140, 160, 180, 205, 230, 255, 285, 315, 345, 375, 410, 445, 480, 520, 560, 600, 645, 690, 735, 780, 830, 880, 930, 985, 1040, 1095, 1155, 1215, 1275, 1335, 1400, 1465, 1530, 1600, 1670, 1740];
   const STAR_CAP = { 2: 10, 3: 20, 4: 30, 5: 50 };
@@ -329,4 +329,5 @@
   }
 
   root.BondSolver = { solve, expandGains, makeCurve, XP_COST, STAR_CAP, BREAKPOINTS };
+  root.BondSolver.src = '(' + build + ')(globalThis);'; // 12/26: worker.js를 못 여는 환경(파일로 바로 열기)에서 워커를 만들 때 씀
 })(typeof window !== 'undefined' ? window : globalThis);

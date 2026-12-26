@@ -40,6 +40,27 @@ header a{color:#fff}
 .halo .hf::before{content:"";position:absolute;inset:0;transform:rotate(var(--ha,0deg));
   background:conic-gradient(var(--f1) 0 7%,transparent 7% 17%,var(--f2) 17% 22%,transparent 22% 31%,var(--f1) 31% 35%,transparent 35% 49%,var(--f2) 49% 56%,transparent 56% 66%,var(--f1) 66% 73%,transparent 73% 84%,var(--f2) 84% 88%,transparent 88%)}
 @media(max-width:600px){.halo{width:340px;height:340px;margin-top:-170px;right:-80px;opacity:.8}.halo.heart{width:270px;height:270px;margin-top:-135px;right:-50px}}
+/* 12/26 헤일로 LP + BGM(bgm.js): 헤일로를 LP판처럼 돌리며 BGM 재생. WebGL2를 못 쓰면 .lp가 안 붙어 위의 이미지 헤일로가 그대로 나옴.
+   제목과 겹치지 않게: 넓은 화면은 오른쪽, 840px 이하는 제목 아래(테마 버튼 오른쪽)로 내리고 머리말을 그만큼 늘림 */
+.halo.lp{right:40px;top:14px;width:180px;height:auto;margin:0;opacity:1;z-index:1;color:#fff;touch-action:pan-y;user-select:none;-webkit-user-select:none;--fs:13px}
+.halo.lp .hb{display:none}
+.lp canvas{display:block;width:100%;aspect-ratio:2/1;will-change:transform}
+.lp .names span{position:absolute;left:0;top:0;white-space:nowrap;font-weight:700;font-size:var(--fs);line-height:1;text-shadow:0 1px 6px rgba(10,50,110,.55);will-change:transform}
+.lp .ctl{display:flex;justify-content:center;align-items:center;gap:2px;height:26px;margin-top:19px}
+.lp button{all:unset;cursor:pointer;pointer-events:auto}
+.lp button:focus-visible{outline:3px solid var(--halo)}
+.lp .grab{position:absolute;left:8%;right:8%;top:8px;bottom:48px;cursor:grab;border-radius:50%}
+.lp.drag .grab{cursor:grabbing}
+.lp .ctl button{width:28px;height:26px;display:grid;place-items:center;border-radius:6px}
+.lp .ctl button:hover{background:rgba(255,255,255,.22)}
+.lp .ctl svg{width:17px;height:17px;fill:#fff}
+.lp .ctl .shuf svg{opacity:.55}
+.lp .ctl .shuf[aria-pressed=true]{background:rgba(255,255,255,.3)}.lp .ctl .shuf[aria-pressed=true] svg{opacity:1}
+.lp .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+@media(max-width:840px){header:has(.halo.lp){padding-bottom:84px}.halo.lp{right:20px;top:auto;bottom:8px;width:min(180px,calc(100vw - 140px));--fs:12px}}
+/* 헤일로 뒤는 삼각형 무늬를 서서히 지워 그라데이션만 보이게(사용자 요청). 가운데 = 헤일로 중심 */
+header:has(.halo.lp)::before,header:has(.halo.lp) .eggbg.hd i{--lm:radial-gradient(ellipse 300px 185px at calc(100% - 130px) 66px,transparent 42%,#000 100%);-webkit-mask:var(--lm);mask:var(--lm)}
+@media(max-width:840px){header:has(.halo.lp)::before,header:has(.halo.lp) .eggbg.hd i{--lm:radial-gradient(ellipse 200px 125px at calc(100% - 110px) calc(100% - 91px),transparent 42%,#000 100%)}}
 .top{display:flex;flex-wrap:wrap;gap:12px;align-items:end;margin-top:6px}
 .top label{display:grid;gap:4px;font-size:14px}
 main{display:grid;gap:28px}
@@ -399,10 +420,12 @@ header::before{content:"";position:absolute;inset:0;background:var(--tri-hd,none
 .eggbg{pointer-events:none;position:absolute;inset:0}
 .eggbg.pg{position:fixed;z-index:-1}
 .eggbg.bar{z-index:-1}
+.eggbg.hd i{position:absolute;inset:0;background:var(--tri-hd,none) left center/auto 100% repeat-x}
 </style>
 <script src="data.js"></script>
 <script src="live.js"></script><!-- 12/20 B안: SchaleDB에서 받아 둔 계산본이 있으면 data.js 대신 씀 -->
 <script src="solver.js"></script>
+<script src="bgm.js"></script><!-- 12/26 헤일로 LP + BGM -->
 <script>
 {
 const D = window.BOND_DATA, B = window.BondSolver;
@@ -788,7 +811,7 @@ function countUp(i, runs) {
   el.textContent = `${pre}${i}/${runs}회`;
   r.setStart(el.firstChild, pre.length); r.setEnd(el.firstChild, pre.length + String(i).length);
   const b = r.getBoundingClientRect(); clickFx(b.left + b.width / 2, b.top + b.height / 2);
-  if (i < runs) { if (countSe) countSe.pause(); countSe = snd(SE_CLICK, .13); countSe.play().catch(() => {}); } // 마지막 회는 완료음이 바로 나므로 뺌(사용자 요청)
+  if (i < runs && !HaloLP.playing()) { if (countSe) countSe.pause(); countSe = snd(SE_CLICK, .13); countSe.play().catch(() => {}); } // 마지막 회는 완료음이 바로 나므로 뺌, BGM이 나오는 중에도 뺌(사용자 요청)
 }
 function run() {
   if (!state.stus.length) { $('status').textContent = '학생을 먼저 추가하세요.'; seErr(); return; }
@@ -802,16 +825,26 @@ function run() {
   // 12/20: 결과는 전환 이펙트가 화면을 덮은 사이에 그리고 바로 이동(덮지 못하면 예전처럼 부드럽게 스크롤)
   // 12/23(사용자 요청): 계산이 끝나면 효과음(스캔 시작과 같은 소리). 전환 이펙트와 동시에 재생, 소리가 막혀도 결과는 그대로 표시
   const done = res => { seHalf(SE_START); $('run').disabled = false; $('status').textContent = ''; state.result = Object.assign({ res }, snap); triTransition(covered => { render(); $('out').scrollIntoView({ behavior: covered ? 'instant' : 'smooth', block: 'start' }); }); };
-  try {
-    if (worker) worker.terminate();
-    worker = new Worker('worker.js');
-    worker.onmessage = e => {
-      if (e.data.type === 'progress') countUp(e.data.i, e.data.runs);
-      else done(e.data.res);
-    };
-    worker.onerror = ev => { ev.preventDefault(); worker = null; inline(); };
-    worker.postMessage({ input, opts, runs });
-  } catch (e) { inline(); }
+  // 12/26: index.html을 파일로 바로 열면(file://) worker.js가 막혀 화면에서 직접 계산 → 0.6초 넘게씩 멈춰 헤일로·소리가 끊겼음.
+  //   worker.js → 풀이 코드를 담은 blob 워커 → (둘 다 안 되면) inline 순서로 시도
+  if (worker) worker.terminate();
+  const blobUrl = () => URL.createObjectURL(new Blob([B.src, `onmessage = e => { const d = e.data; let best = null;
+    for (let i = 0; i < d.runs; i++) { const r = BondSolver.solve(d.input, Object.assign({}, d.opts, { seed: 1000 + i * 7919 }));
+      if (!best || r.key > best.key + 1e-9) best = r; postMessage({ type: 'progress', i: i + 1, runs: d.runs }); }
+    postMessage({ type: 'done', res: best }); };`], { type: 'text/javascript' }));
+  (function tryWorker(urls) {
+    if (!urls.length) { worker = null; inline(); return; }
+    const next = () => tryWorker(urls.slice(1));
+    try {
+      const w = worker = new Worker(urls[0]());
+      w.onmessage = e => {
+        if (e.data.type === 'progress') countUp(e.data.i, e.data.runs);
+        else done(e.data.res);
+      };
+      w.onerror = ev => { ev.preventDefault(); w.terminate(); next(); };
+      w.postMessage({ input, opts, runs });
+    } catch (e) { next(); }
+  })([() => 'worker.js', blobUrl]);
   function inline() { // 워커를 못 쓰는 환경: 화면에서 직접
     let best = null, i = 0;
     const step = () => {
@@ -1386,6 +1419,8 @@ if (window.BondLive) BondLive.refresh().then(r => {
   showSrc(r.changed ? `SchaleDB ${fmtD(r.at)} 받음 — 새 데이터${r.added > 0 ? `(학생 +${r.added}명)` : ''}는 다시 열면 반영 <button type="button" id="liveApply" class="fold">지금 반영</button>` : `SchaleDB ${fmtD(r.at)} 받음`);
 }).catch(e => { showSrc(srcNow() + ' · 새로 받기 실패'); console.warn('SchaleDB 받기 실패', e); });
 document.addEventListener('click', e => { if (e.target.id === 'liveApply') location.reload(); }); // 입력값은 localStorage에 저장돼 있어 새로고침해도 유지
+// 12/26 헤일로 LP + BGM(bgm.js). muted = 아래 띠의 소리 끄기(BGM은 계속 돌고 소리만 0), hold = 스캔 안내가 시작될 때부터 완료 화면이 닫힐 때까지 멈췄다가 이어서 재생
+HaloLP.init($('halo'), { muted: () => muted, hold: () => $('scene').open || !!scanPoll });
 // ---------- 하트 헤일로·테마 전환 이펙트 (12/26, test_easter_egg.html에서 합침) ----------
 (() => {
   let hhSrc; const root = document.documentElement, btn = $('toneBtn'), R = Math.random, rnd = (a, b) => a + R() * (b - a), S = Math.sin;
@@ -1496,10 +1531,11 @@ document.addEventListener('click', e => { if (e.target.id === 'liveApply') locat
   let accAnim = null, haloAnims = [];
   function blend(next) {
     document.querySelectorAll('.eggbg').forEach(e => e.remove()); if (accAnim) accAnim.cancel();
-    const o = read(BG), acc0 = read(ACC), cs = root.style, tri = cs.getPropertyValue('--tri-bg'), hd = cs.getPropertyValue('--tri-hd');
+    const o = read(BG), acc0 = read(ACC), cs = root.style, tri = cs.getPropertyValue('--tri-bg');
     const mk = (host, cls, bg) => { const e = document.createElement('div'); e.className = 'eggbg ' + cls; e.setAttribute('aria-hidden', 'true'); e.style.background = bg; host.prepend(e); return e; };
     const pg = mk(document.body, 'pg', `${tri} center top/auto,linear-gradient(180deg,${o['--g1']} 0,${o['--g2']} 40%,${o['--g3']} 75%,${o['--g4']} 100%)`);
-    const hdr = mk(document.querySelector('header'), 'hd', `${hd} left center/auto 100% repeat-x,linear-gradient(115deg,${o['--h1']} 0%,${o['--h2']} 52%,${o['--h3']} 100%)`);
+    const hdr = mk(document.querySelector('header'), 'hd', `linear-gradient(115deg,${o['--h1']} 0%,${o['--h2']} 52%,${o['--h3']} 100%)`);
+    hdr.appendChild(document.createElement('i')); // 삼각형 무늬는 따로 얹음: 헤일로 뒤에서 서서히 지워지는 모양(--lm)을 원래 배너와 똑같이 주려고(막 자체의 mask는 색 전환이 씀)
     // 우상단 큰 헤일로: 옛 헤일로 사본을 같은 몸통(함께 둥실) 안에 겹쳐 두고 서로 엇갈려 바뀌게
     const hb = $('haloBody'), ghost = document.createElement('div'); ghost.className = 'eggbg';
     for (const c of [$('haloImg'), $('haloFx')]) { const g = c.cloneNode(true); g.removeAttribute('id'); ghost.appendChild(g); }
