@@ -1411,9 +1411,9 @@ function start(d) { load(d); refreshAll(); }
 if (H && H.ready) H.ready(start); else start(H && H.data ? H.data : null);
 // 12/20 B안(live.js): SchaleDB 새 데이터 받기(하루 1회, 새 데이터는 다음에 열 때 반영) + 푸터에 지금 쓰는 학생 데이터 출처 표시
 const fmtD = t => { const d = new Date(t); return `${d.getMonth() + 1}/${d.getDate()}`; };
-// 12/26(사용자 요청): "학생 데이터는 12/26 SchaleDB 데이터 갱신" 형식. 날짜는 실제로 받은 날(내장본이면 만든 날), 새 탭으로 열어 BGM·계산이 안 끊기게
-const SCHALE = '<a href="https://schaledb.com/" target="_blank" rel="noopener">SchaleDB</a>', srcAt = at => `${fmtD(at)} ${SCHALE} 데이터 갱신`;
-const srcNow = () => D.from && D.from.kind === 'schale' ? srcAt(D.from.at) : `${(D.from && D.from.built) || ''} ${SCHALE} 데이터(내장본)`;
+// 12/26(사용자 요청): "학생 데이터는 SchaleDB의 데이터를 받아옵니다. 12/26 갱신" 형식. 날짜는 실제로 받은 날(내장본이면 만든 날), 새 탭으로 열어 BGM·계산이 안 끊기게
+const SCHALE = '<a href="https://schaledb.com/" target="_blank" rel="noopener">SchaleDB</a>', srcAt = at => `${SCHALE}의 데이터를 받아옵니다. ${fmtD(at)} 갱신`;
+const srcNow = () => D.from && D.from.kind === 'schale' ? srcAt(D.from.at) : `${SCHALE}의 데이터를 받아옵니다. ${(D.from && D.from.built) || ''} 내장본`;
 function showSrc(msg) { const el = $('dataSrc'); if (el) el.innerHTML = '학생 데이터는 ' + msg; }
 showSrc(srcNow());
 if (window.BondLive) BondLive.refresh().then(r => {
