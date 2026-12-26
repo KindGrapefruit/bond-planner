@@ -11,18 +11,19 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Gothic+A1:wght@500;700;800&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:light dark;
+/* 12/26(사용자 요청): 기기가 다크 모드여도 항상 밝게(PC·모바일 같은 테마). only = 휴대폰 브라우저의 자동 어둡게도 막음. light-dark()의 어두운 값은 안 쓰지만 남김 */
+:root{color-scheme:only light;
   --bg:light-dark(#ffffff,#0a1a2e);--ink:light-dark(#0d2340,#e6f0ff);--soft:light-dark(#5a6b82,#9fb3cc);
   --blue:#1a8cff;--blue-d:light-dark(#0b5fc0,#5fb0ff);--band:light-dark(#1a8cff,#0f3d73);
   --halo:#ffd43b;--pink:#ff4f8b;--line:light-dark(#dbe6f3,#21395a);--card:light-dark(#f5f9ff,#10243d);--field:light-dark(#ffffff,#0c1e34)}
-:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Noto Sans KR",system-ui,sans-serif;overflow-x:clip}
 h1,h2,h3{font-family:"Gothic A1","Noto Sans KR",sans-serif;line-height:1.1;margin:0}
 .wrap{max-width:1560px;margin:0 auto;padding:0 16px} /* 12/19: 1240 → 1560 (학생 한 줄 행에서 이름이 잘리지 않게 좌우 폭을 더 씀) */
 header{background:var(--band);color:#fff;padding:28px 0 26px;position:relative;overflow:hidden}
 header .wrap{position:relative;display:grid;gap:10px}
-header h1{font-size:clamp(30px,5vw,46px);font-weight:800}
+header h1{font-size:clamp(30px,5vw,46px);font-weight:800;word-break:keep-all}
+@media(max-width:480px){header h1{font-size:clamp(20px,7.2vw,30px)}} /* 12/26: 휴대폰에서 제목이 한 줄로 */
 header p{margin:0;max-width:62ch;opacity:.92}
 header a{color:#fff}
 /* 12/20: 노란 원(.halo 테두리 2겹) → 헤일로 이미지(사용자 제공 A1·A5·P1 → images/halo_a1·a5·p1.png, 350×350 투명 PNG, 그림은 가운데 절반 정도).
@@ -147,10 +148,11 @@ button.go:disabled{opacity:.6;cursor:wait}
 .empty{color:var(--soft);padding:14px;border:1.5px dashed var(--line);border-radius:10px;margin-top:10px}
 .filter button[aria-pressed=true]{background:var(--blue);color:#fff;border-color:var(--blue)}
 /* 인게임 선물함처럼 5열, 좌상 → 우하 */
-.gifts{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin-top:10px}
-.g{display:grid;gap:4px;align-content:start;justify-items:center;padding:6px;border-radius:10px;border:1.5px solid var(--line)}
+/* 12/26: 좁으면 그림(84px, 모바일 60px)·입력칸이 칸 밖으로 넘쳐서, 칸이 최소 폭보다 좁아지면 열 수를 줄임(최대 5열) */
+.gifts{display:grid;grid-template-columns:repeat(auto-fill,minmax(max(101px,(100% - 24px)/5),1fr));gap:6px;margin-top:10px}
+.g{display:grid;grid-template-columns:minmax(0,1fr);gap:4px;align-content:start;justify-items:center;padding:6px;border-radius:10px;border:1.5px solid var(--line)}
 /* 12/19: 요약(접기)일 때만 선물칸 바깥 테두리·좌우 여백 제거 — 입력창 테두리와 이중이라 사용자 요청. 상세는 아래 선호 칩을 묶어야 해서 테두리 유지 */
-#giftArea.folded .g{border-color:transparent;padding:4px 0}
+#giftArea.folded .g{border-color:transparent;border-inline-width:0;padding:4px 0}
 /* 12/19: 요약일 때 칸 폭 = 선물 그림 폭(84px, 모바일 60px)으로 고정하고 한 줄에 들어가는 만큼 채움(5열 고정 해제, 줄 수·세로 스크롤 감소). 순서는 그대로, ↑↓ 이동은 위치 기준이라 영향 없음 */
 #giftArea.folded .gifts{grid-template-columns:repeat(auto-fill,84px);justify-content:space-between}
 /* 12/19: 여러 학생 선호가 겹치는 선물칸(.g.ov)의 파란 테두리 하이라이트는 사용자 요청으로 제거(클래스는 남김) */
@@ -189,7 +191,7 @@ section>h2>.fold,section>h2>.lvsel{align-self:center}
 .g input{width:100%;text-align:center;min-height:40px;padding:4px;-moz-appearance:textfield;appearance:textfield}
 .g input::-webkit-inner-spin-button,.g input::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
 .g .p{justify-content:center}
-@media(max-width:600px){.g img{width:44px;height:36px}.g{padding:4px}#giftArea.folded .g{padding:2px 0}#giftArea.folded .gifts{grid-template-columns:repeat(auto-fill,60px)}.g .chip{font-size:11px;padding:0 5px}}
+@media(max-width:600px){.gifts{gap:4px;grid-template-columns:repeat(auto-fill,minmax(max(68px,(100% - 16px)/5),1fr))}.g img{width:44px;height:36px}.g{padding:4px}#giftArea.folded .g{padding:2px 0}#giftArea.folded .gifts{grid-template-columns:repeat(auto-fill,60px)}.g .chip{font-size:11px;padding:0 5px}}
 /* 선물 그림 뒤 등급 카드(12/19, 기본 디자인만): 인게임 선물 타일 배경 원본(Fandom 위키 File:Item Card 2.png=금색, 3.png=보라, 256×210)을 사용자가 받아 줌.
    카드가 평행사변형이라 칸 전체가 아니라 그림 자리(label)에만 깐다(칸 높이는 칩 수에 따라 달라서 늘리면 찌그러짐). 일반 선물·선택 상자 = 금색, 고급 선물·꽃다발 = 보라 */
 .g label{background:center/100% 100% no-repeat;padding:6px 10px;width:84px;max-width:100%;height:69px;display:grid;place-items:center}
@@ -201,8 +203,6 @@ section>h2>.fold,section>h2>.lvsel{align-self:center}
 .g .p{display:flex;flex-wrap:wrap;gap:3px}
 .chip{font-size:12.5px;padding:1px 7px;border-radius:99px;background:var(--line);white-space:nowrap}
 .l2{background:#d6ecff;color:#0b4f99}.l3{background:#9fd2ff;color:#063a72}.l4{background:var(--halo);color:#3a2a00}
-:root[data-theme=dark] .l2{background:#1d4f86;color:#e6f0ff}
-@media(prefers-color-scheme:dark){:root:not([data-theme=light]) .l2{background:#1d4f86;color:#e6f0ff}}
 h3.sub{font-size:17px;margin:18px 0 0}
 html{scroll-padding-bottom:96px}
 .go-bar{position:sticky;bottom:0;background:var(--bg);border-top:1.5px solid var(--line);padding:12px 0;z-index:2}
