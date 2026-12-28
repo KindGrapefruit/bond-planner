@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <!-- ◇ inventory_scanner/student.html : 학생 스캔(인연 랭크·성급). 선물 플래너의 「학생 스캔」이 여는 창 -->
 <!-- v0.1 (12-27): 학생 상세 화면을 오른쪽 화살표로 한 명씩 넘기면 이름·랭크·노란 별을 읽어 플래너로 보냄(사용자 결정: 목록 스크롤 → 페이지 넘기기).
+v0.14 (12-28): 넘기기를 빠르게(사용자 결정) — 자동은 처음 확실하게 읽었을 때 바로 순번을 올려 다음으로 넘기게 하고, 두 번째 확인은 화면이 바뀌기 전에 마침(early). 두 번 읽어 확정하는 것은 그대로. exe는 그대로.
 v0.13 (12-28): 자동은 학생 목록(또는 상세 화면)이 보일 때만 보조 프로그램을 부름(사용자 제기: 메인 화면에서 시작 메시지가 먼저 뜨고, 스캐너·플래너에는 학생 목록을 열어 달라는 안내가 없었음). 안 보이면 nolistA·nolistS 안내, 열면 저절로 시작. exe는 그대로.
 v0.12 (12-27): 자동 스캔을 F10으로 멈추거나 게임 창을 벗어나면 "중단"으로 알아봄(step 'halt', 사용자 제기). 전에는 계속 진행 중이라고 했음. exe는 그대로.
 v0.11 (12-27): 게임 위 띠의 문구를 웹에서 바꿀 수 있게(BAND_TEXT → 창 제목, exe v0.35).
@@ -364,11 +365,29 @@ function look(c) {
   const q = S.add(r, performance.now());
   if (q.state === 'none') { if (step === 'halt') return; if (q.why === 'small') mode('small'); else if (step !== 'look') mode('nolist'); return; }
   if (['look', 'nolist', 'small'].includes(step)) mode('read');
-  if (q.state !== 'wait' && q.state !== 'same') took(q); else pipDraw();
+  if (q.state !== 'wait' && q.state !== 'same') took(q); else { if (q.state === 'wait') ahead(r); pipDraw(); }
 }
+// v0.14 확정하기 전에 순번부터 올림 → 보조 프로그램이 키를 누르고 게임이 바뀌는 동안(약 0.3초) 두 번째로 읽어 확정. 그 전에 바뀌면 "놓침"이 되어 한 바퀴 더 돎
+//   이미 읽은 학생은 미리 올리지 않음: 한 바퀴의 끝은 확정해야 알 수 있어서, 미리 올리면 보조 프로그램이 한 번 더 넘기고 "멈췄어요"로 끝날 수 있음
+//   화면이 섞여 넘어가면 같은 학생의 key가 달라질 수 있어 이름으로도 비교(안 그러면 두 번 올려 한 명을 건너뜀)
+let early = null, known = new Set();   // early: 미리 올린 화면의 { key, name }, known: 확정한 이름
+let careful = false;   // 놓친 학생이 있거나 못 읽은 학생이 3명이면 켜짐 → 이 스캔이 끝날 때까지 미리 올리지 않음(화면이 섞여 넘어가는 PC에서 계속 어긋나지 않게)
+const isEarly = r => early && (r.sure && r.name === early.name || BADetail.same(early.key, r.key));
+function ahead(r) {
+  if (!running()) return;
+  // 실제 게임은 257명 중 5명쯤, 막 바뀐 화면이 0.1초 안에 한 번 더 달라짐 → 같은 학생이 잠깐 passed에 들어감. 놓친 것이 아니므로 뺌(안 빼면 처음부터 careful이 켜졌음)
+  if (S.passed.some(n => n !== r.name) || S.unread >= 3) careful = true;
+  if (careful || !r.sure || known.has(r.name) || isEarly(r)) return;
+  early = { key: r.key, name: r.name }; seq++; seqAt = Date.now(); titleNow();
+}
+let tookAt = 0;
 function took(q) {   // 한 명 확정
-  last = q;
-  seq++; seqAt = Date.now(); if (step === 'halt') show('read');
+  // 막 바뀐 화면이 조금 달라져 같은 학생이 바로 또 확정된 것 → 순번을 올리면 한 명을 건너뜀. 시간을 두는 것은, 다시 시작해 같은 학생을 새로 연 경우에는 올려야 하기 때문
+  const now = performance.now(), dup = q.state === 'again' && last && last.r.name === q.r.name && now - tookAt < 600;
+  last = q; tookAt = now;
+  if (isEarly(q.r)) early = null; else if (!dup) seq++;   // v0.14: 미리 올렸으면 또 올리지 않음
+  if (q.r.sure) known.add(q.r.name);
+  seqAt = Date.now(); if (step === 'halt') show('read');
   if (q.state === 'new') { chip({ name: q.r.name, rank: q.r.rank, star: q.r.star }); if (!auto) tell({ type: 'ba-student-scan-shot' }); }   // v0.7: 자동은 캡처 소리 없음
   if (auto && seq === autoFrom + 2) { show('read'); try { localStorage.setItem(HELPER_READY, '1'); } catch (e) {} }
   if (S.lap) mode(S.passed.length ? 'lapmiss' : 'lap');
@@ -426,7 +445,7 @@ function finish() {
   if (!r.students.length && !r.unread.length && !r.passed.length && !r.clash.length) { stopShare(); show('none'); return; }
   if (r.passed.length || r.clash.length || r.unread.length) show('review'); else send();   // 확인할 것이 있으면 공유를 유지해 이어서 읽을 수 있게
 }
-function again() { stopShare(); S = BADetail.session(); last = null; autoFrom = seq; called = false; show('share'); }
+function again() { stopShare(); S = BADetail.session(); known.clear(); early = null; careful = false; last = null; autoFrom = seq; called = false; show('share'); }
 function toPlanner() {
   if (navigator.userActivation && !navigator.userActivation.isActive) return;      // 자동으로 끝나면 새 창 열기가 막힘(보조 프로그램이 플래너를 앞으로 가져옴)
      // 이미 있는 창을 이름으로 열면 그 창이 앞으로 나옴(답장을 받은 뒤의 focus()는 무시되므로 누른 순간에)
