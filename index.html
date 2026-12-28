@@ -130,6 +130,9 @@ button.go:disabled{opacity:.6;cursor:wait}
 .sortsel button{min-height:34px;padding:2px 12px;font:600 var(--f14) var(--ff),"Noto Sans KR",sans-serif;white-space:nowrap}
 .sortsel button:first-child{border-radius:99px 0 0 99px}.sortsel button:last-child{border-radius:0 99px 99px 0;margin-left:-1.5px}
 .sortsel button[aria-pressed=true]{background:var(--blue);border-color:var(--blue);color:#fff}
+/* 12/28(사용자 요청): 고른 정렬 옆 세모 = 방향(▼ 기본, ▲ 역순). 고른 버튼에만 붙으므로 두 버튼을 합친 폭은 그대로 */
+.sortsel button[aria-pressed=true]::after{content:"";display:inline-block;margin-left:5px;vertical-align:middle;border:4px solid transparent;border-top:6px solid currentColor;border-bottom:0}
+.sortsel.rev button[aria-pressed=true]::after{border-top:0;border-bottom:6px solid currentColor}
 #hits{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
 #hits button{min-height:38px;padding:4px 10px;font-size:var(--f15)}
 #hits>.small{font-size:var(--f15)} /* 12/27: 검색 안내 문구 13 → 15px(사용자 요청) */
@@ -853,10 +856,16 @@ function starPicker(i, v) {
 //   저장된 배열(state.stus)은 항상 등록순으로 두고 보이는 순서만 바꿈 → data-i는 화면 위치가 아니라 배열 번호. 계산 입력 순서도 그대로라 정렬을 바꿔도 배분은 같음
 function sortedIdx(list) {
   const ix = list.map((s, i) => i);
-  return state.sort === 'name' ? ix.sort((a, b) => list[a].n.localeCompare(list[b].n, 'ko')) : ix;
+  if (state.sort === 'name') ix.sort((a, b) => list[a].n.localeCompare(list[b].n, 'ko'));
+  return state.rev ? ix.reverse() : ix; // 12/28(사용자 요청): 고른 정렬 버튼을 한 번 더 누르면 역순(state.rev)
 }
 function renderStus() {
-  document.querySelectorAll('.sortsel [data-sort]').forEach(b => b.setAttribute('aria-pressed', (b.dataset.sort === 'name') === (state.sort === 'name')));
+  document.querySelector('.sortsel').classList.toggle('rev', !!state.rev);
+  document.querySelectorAll('.sortsel [data-sort]').forEach(b => {
+    const on = (b.dataset.sort === 'name') === (state.sort === 'name');
+    b.setAttribute('aria-pressed', on);
+    b.setAttribute('aria-label', b.textContent + (on && state.rev ? ' (역순)' : ''));
+  });
   $('stuCount').textContent = state.stus.length ? `${state.stus.length}명` : '';
   $('stuHd').hidden = !state.stus.length; // 칸 이름 줄(학생 한 줄 행)
   if (!state.stus.length) { $('stus').innerHTML = `<div class="empty">${talk('start', ['선생님, 위에서 학생을 검색해 추가해 주세요!', '위에서 학생을 검색해 추가해 주십시오.'])}</div>`; return; }
@@ -1274,7 +1283,7 @@ confirmButton($('reset'), '저장값 지우기', () => {
   state = { stus: [], inv: {}, keep: true, filter: 'all', result: null };
   $('q').value = ''; refreshAll();
 });
-document.querySelector('.sortsel').addEventListener('click', e => { const b = e.target.closest('[data-sort]'); if (!b) return; state.sort = b.dataset.sort; renderStus(); render(); save(); hot(); });
+document.querySelector('.sortsel').addEventListener('click', e => { const b = e.target.closest('[data-sort]'); if (!b) return; state.rev = b.getAttribute('aria-pressed') === 'true' && !state.rev; state.sort = b.dataset.sort; renderStus(); render(); save(); hot(); });
 $('fold').addEventListener('click', () => { state.fold = !state.fold; renderGifts(); save(); hot(); });
 document.querySelector('.lvsel').addEventListener('click', e => { const b = e.target.closest('[data-lv]'); if (!b) return; state.minLv = +b.dataset.lv; renderGifts(); save(); hot(); });
 $('run').addEventListener('click', run);
