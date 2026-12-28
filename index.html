@@ -64,6 +64,8 @@ header .notice p{max-width:none;opacity:1}
 .halo.lp{right:40px;top:14px;width:180px;height:auto;margin:0;opacity:1;z-index:1;color:#fff;touch-action:pan-y;user-select:none;-webkit-user-select:none;--fs:var(--f13)}
 .halo.lp .hb{display:none}
 .lp canvas{display:block;width:100%;aspect-ratio:2/1;will-change:transform}
+/* 12/29: 곡 이름은 클릭을 받지 않음. 휠로 곡을 넘기면 안 보이는 다음 곡 이름이 버튼 위에 놓여, 스크롤한 상태(.pin)에서 버튼 위쪽이 안 눌렸음 */
+.lp .names{pointer-events:none}
 .lp .names span{position:absolute;left:0;top:0;white-space:nowrap;font-weight:700;font-size:var(--fs);line-height:1;text-shadow:0 1px 6px rgba(10,50,110,.55);will-change:transform}
 .lp .ctl{display:flex;justify-content:center;align-items:center;gap:2px;height:26px;margin-top:19px}
 .lp button{all:unset;cursor:pointer;pointer-events:auto}
