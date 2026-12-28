@@ -1484,6 +1484,10 @@ const GUIDE_SAY = {
     '스캔이 중간에 중단되었습니다. 왼쪽 창에서 「자동 넘기기 시작」을 누르시면 보던 학생부터 이어서 판독합니다.'],
   stu_nolist: ['process1', '어라? 학생 상세 화면이 안 보여요. 게임에서 학생 한 명을 눌러 상세 화면을 열면 바로 읽기 시작할게요!',
     '학생 상세 화면이 확인되지 않습니다. 게임에서 학생 한 명을 눌러 상세 화면을 열면 바로 읽기 시작합니다.'],
+  stu_nolistA: ['process1', '어라? 학생 목록이 안 보여요. 게임에서 학생 목록을 열면 바로 시작할게요! 시작되지 않으면 왼쪽 창에서 「자동 넘기기 시작」을 눌러 주세요.', // 12/28 스캐너 v0.13: 자동, 학생 목록이 열리면 시작
+    '학생 목록이 확인되지 않습니다. 게임에서 학생 목록을 열면 바로 시작합니다. 시작되지 않으면 왼쪽 창에서 「자동 넘기기 시작」을 눌러 주십시오.'],
+  stu_nolistS: ['process1', '어라? 학생 목록이 안 보여요. 게임에서 학생 목록을 먼저 열어 주세요! 그다음 받은 scan_helper.exe를 실행해 주시면 바로 시작할게요.', // 자동, 방금 받음
+    '학생 목록이 확인되지 않습니다. 게임에서 학생 목록을 먼저 열어 주십시오. 그다음 받은 scan_helper.exe를 실행하시면 바로 시작합니다.'],
   stu_small: ['process1', '게임 창이 너무 작아서 숫자를 잘못 읽을 수 있어요. 창의 가로 폭을 1000 이상으로 키워 주세요!',
     '게임 창이 작아 숫자를 정확히 판독할 수 없습니다. 창의 가로 폭을 1000 이상으로 키워 주십시오.'],
   stu_read: ['process2', '오른쪽 화살표로 한 명씩 천천히 넘겨 주세요. 다 넘기셨으면 「스캔 끝내기」를 눌러 주세요!',
@@ -1576,7 +1580,7 @@ function guideSay(step, now) { // now = 기다리지 않고 바로 표시(look �
   if (!say || !d.open || !d.classList.contains('guide') || d.dataset.step === step && d.querySelector('.tx').textContent) return;
   if (step === 'manual' && d.dataset.step !== 'part') filterShow(); // 「이어서 스캔」이면 다시 보이지 않음
   d.dataset.step = step;
-  if (['nolistA', 'nolistS', 'nolistM', 'stop', 'notop', 'part', 'review', 'none', 'fail', 'stu_halt', 'stu_nolist', 'stu_small', 'stu_review', 'stu_none', 'stu_nofont'].includes(step)) seErr();
+  if (['nolistA', 'nolistS', 'nolistM', 'stop', 'notop', 'part', 'review', 'none', 'fail', 'stu_halt', 'stu_nolist', 'stu_nolistA', 'stu_nolistS', 'stu_small', 'stu_review', 'stu_none', 'stu_nofont'].includes(step)) seErr();
   const [face] = say, line = byTone(say[1], say[2]), text = ['right', 'overR'].includes(scanSide) ? line.replace('왼쪽 창', '오른쪽 창') : line, ch = d.querySelector('.ch'), bd = ch.querySelector('.bd'), src = sceneSrc(face);
   if (bd.getAttribute('src') !== src) { // 표정이 바뀔 때 살짝 튐
     bd.src = src; ch.querySelector('.hl').src = sceneSrc(face, 1);

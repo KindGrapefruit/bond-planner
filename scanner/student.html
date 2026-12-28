@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <!-- ◇ inventory_scanner/student.html : 학생 스캔(인연 랭크·성급). 선물 플래너의 「학생 스캔」이 여는 창 -->
 <!-- v0.1 (12-27): 학생 상세 화면을 오른쪽 화살표로 한 명씩 넘기면 이름·랭크·노란 별을 읽어 플래너로 보냄(사용자 결정: 목록 스크롤 → 페이지 넘기기).
+v0.13 (12-28): 자동은 학생 목록(또는 상세 화면)이 보일 때만 보조 프로그램을 부름(사용자 제기: 메인 화면에서 시작 메시지가 먼저 뜨고, 스캐너·플래너에는 학생 목록을 열어 달라는 안내가 없었음). 안 보이면 nolistA·nolistS 안내, 열면 저절로 시작. exe는 그대로.
 v0.12 (12-27): 자동 스캔을 F10으로 멈추거나 게임 창을 벗어나면 "중단"으로 알아봄(step 'halt', 사용자 제기). 전에는 계속 진행 중이라고 했음. exe는 그대로.
 v0.11 (12-27): 게임 위 띠의 문구를 웹에서 바꿀 수 있게(BAND_TEXT → 창 제목, exe v0.35).
 v0.10 (12-27): 카드 설명·상태·경고도 아로나·프라나 말투로 나눔(say2, 사용자 요청). 버튼 이름은 그대로.
@@ -109,6 +110,10 @@ const GUIDE_SAY = {
   look: ['process2', '게임 화면을 확인하고 있어요. 잠시만 기다려 주세요!', '게임 화면 확인 중. 잠시 기다려 주십시오.'],
   nolist: ['process1', '어라? 학생 상세 화면이 안 보여요. 게임에서 학생 한 명을 눌러 상세 화면을 열면 바로 읽기 시작할게요!',
     '학생 상세 화면이 확인되지 않습니다. 게임에서 학생 한 명을 눌러 상세 화면을 열면 바로 읽기 시작합니다.'],
+  nolistA: ['process1', '어라? 학생 목록이 안 보여요. 게임에서 학생 목록을 열면 바로 시작할게요! 시작되지 않으면 「자동 넘기기 시작」을 눌러 주세요.',   // v0.13 자동
+    '학생 목록이 확인되지 않습니다. 게임에서 학생 목록을 열면 바로 시작합니다. 시작되지 않으면 「자동 넘기기 시작」을 눌러 주십시오.'],
+  nolistS: ['process1', '어라? 학생 목록이 안 보여요. 게임에서 학생 목록을 먼저 열어 주세요! 그다음 받은 scan_helper.exe를 실행해 주시면 바로 시작할게요.',   // v0.13 자동, 방금 받음(직접 실행해야 함)
+    '학생 목록이 확인되지 않습니다. 게임에서 학생 목록을 먼저 열어 주십시오. 그다음 받은 scan_helper.exe를 실행하시면 바로 시작합니다.'],
   small: ['process1', '게임 창이 너무 작아서 숫자를 잘못 읽을 수 있어요. 창의 가로 폭을 1000 이상으로 키워 주세요!', '게임 창이 작아 숫자를 정확히 판독할 수 없습니다. 창의 가로 폭을 1000 이상으로 키워 주십시오.'],
   read: ['process2', '오른쪽 화살표로 한 명씩 천천히 넘겨 주세요. 다 넘기셨으면 「스캔 끝내기」를 눌러 주세요!', '오른쪽 화살표로 한 명씩 천천히 넘겨 주십시오. 완료하셨다면 「스캔 끝내기」를 눌러 주십시오.'],
   lap: ['comp', '한 바퀴 다 돌았어요! 「스캔 끝내기」를 눌러 주세요.', '한 바퀴를 모두 확인했습니다. 「스캔 끝내기」를 눌러 주십시오.'],
@@ -166,7 +171,9 @@ const HELPER_INFO = '<details class="hinfo"><summary>파일 확인 · 완전히 
 let auto = false, saved = '', called = false, autoFrom = 0, seqAt = 0;   // seqAt: 마지막으로 순번이 오른 시각(v0.12), saved: 방금 받은 곳, called: 주소로 불렀음, autoFrom: 부르기 전까지 읽은 순번
 const helperReady = () => { try { return localStorage.getItem(HELPER_READY) === '1'; } catch (e) { return false; } };
 const over = () => S && S.lap && (!S.passed.length || auto && S.laps >= 2);   // 자동은 놓친 학생이 있어도 두 바퀴까지만
-function launch() { called = true; autoFrom = seq; seqAt = Date.now(); if (step === 'halt') show('read'); guideSay('call'); location.href = HELPER_PROTO; }   // 등록 안 된 주소면 브라우저가 무시함(이 페이지는 그대로)
+let ready = false;   // v0.13 자동: 공유한 뒤 학생 목록이나 상세 화면을 봤는지. 보기 전에는 보조 프로그램을 부르지 않음
+const SEE_W = 560;   // v0.13 이보다 좁은 창에서는 목록을 못 알아봄(캡처를 줄인 시험: 560까지 6장 모두, 520은 3장) → 확인 없이 부름(보조 프로그램이 창을 키운 뒤 스스로 확인)
+function launch() { const first = !ready; ready = called = true; autoFrom = seq; seqAt = Date.now(); if (step === 'halt' || first) show('read'); guideSay('call'); location.href = HELPER_PROTO; }   // 등록 안 된 주소면 브라우저가 무시함(이 페이지는 그대로)
 // 바탕화면에 저장(선물 스캐너 wizSave와 같은 방식). 저장 창을 못 쓰는 브라우저면 일반 다운로드
 async function saveHelper() {
   const say = (t, warn) => { const p = $('msg'); if (p) { p.textContent = t; p.className = warn ? 'warn' : ''; } };
@@ -190,6 +197,7 @@ async function saveHelper() {
 // 단계 → 대사 이름. 자동일 때 읽는 중의 대사가 다름
 function sayOf(s) {
   if (!auto) return s;
+  if (!ready && s === 'nolist') return saved ? 'nolistS' : 'nolistA';   // v0.13
   if (s === 'lap') return 'auto';
   if (s === 'share' && saved && saved !== '저장한 곳') return 'saved';   // '저장한 곳' = 「이미 받음」을 눌렀음 → 방금 받은 것처럼 말하지 않음
   if (s === 'small') return seq > autoFrom + 1 ? 'auto' : called ? 'call' : 'run';   // v0.5: 자동은 보조 프로그램이 창을 키움
@@ -221,6 +229,15 @@ function show(s) {
     acts([['자동 넘기기 시작', launch, true], ['지금까지 읽은 것으로 끝내기', () => finish()]]);
     for (const e of S.result().students) chip(e);
     progress();
+  } else if (auto && !ready && s === 'look') {   // v0.13
+    w.innerHTML = '<h2>' + say2('게임 화면을 확인하고 있어요…', '게임 화면을 확인하는 중…') + '</h2>';
+  } else if (auto && !ready && s === 'nolist') {   // v0.13 학생 목록이 열리면 seen이 넘김
+    w.innerHTML = '<h2>3. 자동 스캔</h2>' + (saved
+      ? `<p>① 게임에서 <b>학생 목록</b>을 ${say2('열어 주세요', '열어 주십시오')}.<br>② 받은 <b>scan_helper.exe</b>를 ${say2('실행해 주세요', '실행해 주십시오')}${saved === '저장한 곳' ? '' : `(${saved})`}.</p><p class="sub">${say2('먼저 실행하셨다면 학생 목록을 연 뒤 게임에서 F10을 눌러 주세요!', '먼저 실행하셨다면 학생 목록을 연 뒤 게임에서 F10을 눌러 주십시오.')}</p>`
+      : '<p>' + say2('<b>학생 목록</b>이 열리면 바로 시작할게요! 시작되지 않으면 아래 버튼을 눌러 주세요.', '<b>학생 목록</b>이 열리면 바로 시작합니다. 시작되지 않으면 아래 버튼을 눌러 주십시오.') + '</p>') +
+      '<p class="sub">' + say2('게임 창이 최소화되어 있으면 화면을 못 읽어요. 다른 창을 고르셨다면 아래에서 다시 선택해 주세요.', '게임 창이 최소화되어 있으면 화면을 판독할 수 없습니다. 다른 창을 고르셨다면 아래에서 다시 선택해 주십시오.') + '</p>';
+    const other = ['다른 창 선택', () => { stopShare(); startShare(); }];
+    acts(saved ? [other] : [['자동 넘기기 시작', launch, true], other]);
   } else if (auto && READING.includes(s) && seq > autoFrom + 1) {   // v0.8 자동 스캔이 실제로 시작됨(took이 넘김). 멈추면 'halt' 화면으로(보조 프로그램의 띠가 말하는 「자동 넘기기 시작」 버튼은 거기에 있음)
     w.innerHTML = '<h2>' + say2('스캔하고 있어요', '스캔을 진행 중입니다') + '</h2><p class="sub">' + say2('한 바퀴를 다 돌면 플래너 창으로 돌아갈게요.', '한 바퀴를 모두 확인하면 플래너 창으로 돌아갑니다.') + '</p><p id="msg" role="status"></p><p id="prog" role="status"></p><ul id="got"></ul>';
     acts([['지금까지 읽은 것으로 끝내기', () => finish()]]);
@@ -309,8 +326,7 @@ async function attach(st) {   // 시험에서는 영상 스트림을 바로 넣�
   const v = $('vid'); v.srcObject = st;
   await Promise.race([v.play().catch(() => {}), new Promise(r => setTimeout(r, 1500))]);   // 최소화된 창은 play()가 끝나지 않음
   if (track !== t) return;
-  layout = null; lookAt = Date.now(); show('look'); startTick();
-  if (auto && !saved && helperReady()) launch();                                          // 해 본 적이 있으면 버튼 없이 바로
+  layout = null; ready = false; lookAt = Date.now(); show('look'); startTick();              // v0.13: 자동은 학생 목록이 보이면 seen이 부름
 }
 function stopShare() {
   if (stopTick) stopTick();
@@ -323,7 +339,7 @@ function startTick() {
   const tick = async () => {
     if (!READING.includes(step)) return;
     if (running() && Date.now() - seqAt >= HALT_MS) show('halt');
-    if (step === 'look' && Date.now() - lookAt >= LOOK_MS) mode('nolist');
+    if (step === 'look' && Date.now() - lookAt >= LOOK_MS) auto && !ready ? show('nolist') : mode('nolist');
     const i = S.idle(performance.now()); if (i) took(i);          // 화면이 멈추면 새 프레임이 안 와서 grab이 기다림 → 그동안에도 확정
     if (busy || !track || track.readyState !== 'live') return;
     busy = true;
@@ -338,8 +354,12 @@ function startTick() {
   const stop = () => { if (w) w.terminate(); clearInterval(iv); stopTick = null; };
   stopTick = stop;
 }
+// v0.13 자동: 시작할 수 있는 화면(학생 목록·상세 화면)이 보임. 해 본 적이 있으면 버튼 없이 바로 부르고, 방금 받았으면 실행 안내로
+function seen() { if (!saved && helperReady()) launch(); else { ready = true; show('read'); } }
+const listSeen = c => c.width < SEE_W || BAStudent.findLayout(c.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, c.width, c.height)).ok;
 function look(c) {
   const r = BADetail.read(c, names, layout, S.doneKey, types); if (r.ok && r.layout) layout = r.layout;
+  if (auto && !ready) { if (r.ok || listSeen(c)) seen(); else { S.add(r, performance.now()); return; } }
   if (r.skip) { if (['look', 'nolist', 'small'].includes(step)) mode('read'); pipDraw(); return; }
   const q = S.add(r, performance.now());
   if (q.state === 'none') { if (step === 'halt') return; if (q.why === 'small') mode('small'); else if (step !== 'look') mode('nolist'); return; }
